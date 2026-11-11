@@ -93,9 +93,9 @@ CREATE TABLE division (
   name_bn     text,
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamp(3) NOT NULL DEFAULT (now() AT TIME ZONE 'utc'),
-  created_by  integer REFERENCES "user"(id),
+  created_by  integer REFERENCES "User"(id),
   updated_at  timestamp(3),
-  updated_by  integer REFERENCES "user"(id)
+  updated_by  integer REFERENCES "User"(id)
 );
 
 CREATE TABLE district (
@@ -107,9 +107,9 @@ CREATE TABLE district (
   shipping_zone_id  smallint REFERENCES shipping_zone(id),   -- NULL = use the default zone in site_setting
   is_active         boolean NOT NULL DEFAULT true,
   created_at        timestamp(3) NOT NULL DEFAULT (now() AT TIME ZONE 'utc'),
-  created_by        integer REFERENCES "user"(id),
+  created_by        integer REFERENCES "User"(id),
   updated_at        timestamp(3),
-  updated_by        integer REFERENCES "user"(id),
+  updated_by        integer REFERENCES "User"(id),
   UNIQUE (division_id, name)
 );
 
@@ -125,9 +125,9 @@ CREATE TABLE area (
   courier_codes     jsonb NOT NULL DEFAULT '{}',              -- {"pathao":{"city_id":1,"zone_id":52},"redx":{"area_id":7}}
   is_active         boolean NOT NULL DEFAULT true,
   created_at        timestamp(3) NOT NULL DEFAULT (now() AT TIME ZONE 'utc'),
-  created_by        integer REFERENCES "user"(id),
+  created_by        integer REFERENCES "User"(id),
   updated_at        timestamp(3),
-  updated_by        integer REFERENCES "user"(id),
+  updated_by        integer REFERENCES "User"(id),
   UNIQUE (district_id, name)
 );
 
@@ -766,7 +766,7 @@ CREATE TABLE cart (
   contact_phone        text,
   contact_address      text,
   checkout_started_at  timestamptz,
-  followed_up_by       integer REFERENCES "user"(id),
+  followed_up_by       integer REFERENCES "User"(id),
   followed_up_at       timestamptz,
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now()
@@ -859,8 +859,8 @@ CREATE TABLE ecom_order (
   customer_note         text,
   admin_note            text,
   cancel_reason         text,
-  assigned_to           integer REFERENCES "user"(id),   -- call agent who confirms the order
-  created_by            integer REFERENCES "user"(id),   -- set when staff enter phone / WhatsApp orders
+  assigned_to           integer REFERENCES "User"(id),   -- call agent who confirms the order
+  created_by            integer REFERENCES "User"(id),   -- set when staff enter phone / WhatsApp orders
 
   -- Attribution copied from the session so revenue-by-campaign needs no extra join.
   utm_source            text,
@@ -917,7 +917,7 @@ CREATE TABLE ecom_order_status_history (
   from_status  text,
   to_status    text NOT NULL,
   note         text,
-  changed_by   integer REFERENCES "user"(id),     -- NULL = customer / system / courier webhook
+  changed_by   integer REFERENCES "User"(id),     -- NULL = customer / system / courier webhook
   changed_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON ecom_order_status_history (order_id, changed_at);
@@ -1045,7 +1045,7 @@ CREATE TABLE ecom_return (
   reason_detail  text,
   requested_at   timestamptz NOT NULL DEFAULT now(),
   received_at    timestamptz,
-  processed_by   integer REFERENCES "user"(id),
+  processed_by   integer REFERENCES "User"(id),
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
@@ -1074,7 +1074,7 @@ CREATE TABLE refund (
   status               text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processed', 'failed')),
   reference            text,
   reason               text,
-  processed_by         integer REFERENCES "user"(id),
+  processed_by         integer REFERENCES "User"(id),
   processed_at         timestamptz,
   created_at           timestamptz NOT NULL DEFAULT now()
 );
@@ -1097,7 +1097,7 @@ CREATE TABLE product_review (
   is_recommended  boolean,
   comment         text,
   status          text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
-  moderated_by    integer REFERENCES "user"(id),
+  moderated_by    integer REFERENCES "User"(id),
   moderated_at    timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
