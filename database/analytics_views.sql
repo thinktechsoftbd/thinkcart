@@ -6,6 +6,9 @@
 --   delivered = status 'delivered'               (money actually earned — matters
 --                                                 because COD orders get returned)
 -- Dates are reported in Asia/Dhaka.
+--
+-- Product model: ecom_order_item.product_id is the sellable size (ERP product).
+-- Its listing is COALESCE(product.parent_product_id, product.product_id).
 -- =============================================================================
 
 BEGIN;
@@ -48,22 +51,22 @@ SELECT
   CASE WHEN o.status <> 'cancelled' THEN
     row_number() OVER (PARTITION BY o.customer_id, (o.status <> 'cancelled') ORDER BY o.placed_at)
   END                                          AS customer_order_seq
-FROM orders o
+FROM ecom_order o
 LEFT JOIN LATERAL (
   SELECT count(*)                                       AS line_count,
          COALESCE(sum(oi.quantity), 0)::int             AS units,
          COALESCE(sum(oi.quantity * COALESCE(oi.unit_cost, 0)), 0) AS cogs
-  FROM order_items oi
+  FROM ecom_order_item oi
   WHERE oi.order_id = o.id
 ) i ON true
 LEFT JOIN LATERAL (
   SELECT sum(sh.delivery_charge + sh.cod_fee + sh.return_charge) AS courier_cost
-  FROM shipments sh
+  FROM shipment sh
   WHERE sh.order_id = o.id
 ) s ON true
 LEFT JOIN LATERAL (
   SELECT sum(pm.gateway_fee) AS gateway_fees
-  FROM payments pm
+  FROM payment pm
   WHERE pm.order_id = o.id AND pm.status = 'completed'
 ) p ON true;
 
@@ -79,13 +82,14 @@ SELECT
   o.status                                       AS order_status,
   o.channel,
   (o.placed_at AT TIME ZONE 'Asia/Dhaka')::date  AS order_date,
+  COALESCE(p.parent_product_id, p.product_id)    AS listing_product_id,
   oi.product_id,
-  oi.variant_id,
+  oi.product_variant_id,
   oi.sku,
   oi.product_name,
   oi.variant_title,
   oi.category_id,
-  p.brand_id,
+  COALESCE(p.brand_id, lp.brand_id)              AS brand_id,
   oi.quantity,
   oi.list_price,
   oi.unit_price,
@@ -98,13 +102,14 @@ SELECT
   oi.campaign_id,
   oi.is_free_gift,
   COALESCE(r.quantity_returned, 0)::int          AS quantity_returned
-FROM order_items oi
-JOIN orders   o ON o.id = oi.order_id
-JOIN products p ON p.id = oi.product_id
+FROM ecom_order_item oi
+JOIN ecom_order o     ON o.id = oi.order_id
+JOIN product p        ON p.product_id = oi.product_id
+LEFT JOIN product lp  ON lp.product_id = p.parent_product_id
 LEFT JOIN (
   SELECT ri.order_item_id, sum(ri.quantity) AS quantity_returned
-  FROM return_items ri
-  JOIN returns rt ON rt.id = ri.return_id
+  FROM ecom_return_item ri
+  JOIN ecom_return rt ON rt.id = ri.return_id
   WHERE rt.status NOT IN ('requested', 'rejected')
   GROUP BY ri.order_item_id
 ) r ON r.order_item_id = oi.id;
@@ -137,73 +142,76 @@ SELECT
 FROM v_order_facts
 GROUP BY order_date;
 
-CREATE UNIQUE INDEX mv_daily_sales_order_date_uq ON mv_daily_sales (order_date);
+CREATE UNIQUE INDEX ux_mv_daily_sales_order_date ON mv_daily_sales (order_date);
 
 
 -- -----------------------------------------------------------------------------
--- Product performance, last 30 days. Sales and add-to-carts are per variant;
--- product_views are per product (repeated on each variant row — don't sum them).
+-- Product performance, last 30 days. One row per web variant (sellable size).
+-- Sales, add-to-carts and stock are per size; product_views are per listing
+-- (repeated on each size row — don't sum them).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_product_performance_30d AS
 WITH sales AS (
-  SELECT variant_id,
-         sum(quantity)       FILTER (WHERE order_status <> 'cancelled') AS units_booked,
-         sum(quantity)       FILTER (WHERE order_status = 'delivered')  AS units_delivered,
-         sum(net_revenue)    FILTER (WHERE order_status = 'delivered')  AS delivered_revenue,
-         sum(gross_profit)   FILTER (WHERE order_status = 'delivered')  AS delivered_gross_profit,
-         sum(quantity_returned)                                         AS units_returned
+  SELECT product_variant_id,
+         sum(quantity)          FILTER (WHERE order_status <> 'cancelled') AS units_booked,
+         sum(quantity)          FILTER (WHERE order_status = 'delivered')  AS units_delivered,
+         sum(net_revenue)       FILTER (WHERE order_status = 'delivered')  AS delivered_revenue,
+         sum(gross_profit)      FILTER (WHERE order_status = 'delivered')  AS delivered_gross_profit,
+         sum(quantity_returned)                                            AS units_returned
   FROM v_order_item_facts
   WHERE order_date >= (now() AT TIME ZONE 'Asia/Dhaka')::date - 30
-  GROUP BY variant_id
+  GROUP BY product_variant_id
 ),
 views AS (
   SELECT product_id, count(*) AS product_views
-  FROM analytics_events
+  FROM analytics_event
   WHERE event_name = 'product_view'
     AND occurred_at >= now() - interval '30 days'
     AND product_id IS NOT NULL
   GROUP BY product_id
 ),
 carts AS (
-  SELECT variant_id, count(*) AS add_to_carts
-  FROM analytics_events
+  SELECT product_variant_id, count(*) AS add_to_carts
+  FROM analytics_event
   WHERE event_name = 'add_to_cart'
     AND occurred_at >= now() - interval '30 days'
-    AND variant_id IS NOT NULL
-  GROUP BY variant_id
+    AND product_variant_id IS NOT NULL
+  GROUP BY product_variant_id
 ),
 stock AS (
-  SELECT variant_id, sum(available) AS available
-  FROM inventory_levels
-  GROUP BY variant_id
+  SELECT product_id, sum(available_quantity) AS available
+  FROM stock_balance
+  GROUP BY product_id
 )
 SELECT
-  v.id                     AS variant_id,
-  v.sku,
-  p.id                     AS product_id,
-  p.name                   AS product_name,
-  v.title                  AS variant_title,
-  c.name                   AS category,
-  b.name                   AS brand,
-  v.price,
-  v.cost_price,
-  round(100 * (v.price - v.cost_price) / NULLIF(v.price, 0), 1)  AS list_margin_pct,
+  pv.id                                          AS product_variant_id,
+  p.product_id,
+  p.product_code                                 AS sku,
+  COALESCE(p.parent_product_id, p.product_id)    AS listing_product_id,
+  COALESCE(lp.product_name, p.product_name)      AS listing_name,
+  pv.title                                       AS variant_title,
+  c.category_name                                AS category,
+  b.brand_name                                   AS brand,
+  p.sale_price                                   AS price,
+  p.last_purchase_cost                           AS cost_price,
+  round(100 * (p.sale_price - p.last_purchase_cost) / NULLIF(p.sale_price, 0), 1) AS list_margin_pct,
   COALESCE(s.units_booked, 0)            AS units_booked,
   COALESCE(s.units_delivered, 0)         AS units_delivered,
   COALESCE(s.units_returned, 0)          AS units_returned,
   COALESCE(s.delivered_revenue, 0)       AS delivered_revenue,
   COALESCE(s.delivered_gross_profit, 0)  AS delivered_gross_profit,
-  COALESCE(pv.product_views, 0)          AS product_views,
+  COALESCE(v.product_views, 0)           AS product_views,
   COALESCE(ac.add_to_carts, 0)           AS add_to_carts,
   COALESCE(st.available, 0)              AS stock_available
-FROM product_variants v
-JOIN products   p ON p.id = v.product_id
-JOIN categories c ON c.id = p.primary_category_id
-LEFT JOIN brands b  ON b.id = p.brand_id
-LEFT JOIN sales s   ON s.variant_id = v.id
-LEFT JOIN views pv  ON pv.product_id = p.id
-LEFT JOIN carts ac  ON ac.variant_id = v.id
-LEFT JOIN stock st  ON st.variant_id = v.id;
+FROM product_variant pv
+JOIN product p        ON p.product_id = pv.product_id
+LEFT JOIN product lp  ON lp.product_id = p.parent_product_id
+LEFT JOIN category c  ON c.category_id = COALESCE(p.category_id, lp.category_id)
+LEFT JOIN brand b     ON b.brand_id = COALESCE(p.brand_id, lp.brand_id)
+LEFT JOIN sales s     ON s.product_variant_id = pv.id
+LEFT JOIN views v     ON v.product_id = COALESCE(p.parent_product_id, p.product_id)
+LEFT JOIN carts ac    ON ac.product_variant_id = pv.id
+LEFT JOIN stock st    ON st.product_id = p.product_id;
 
 
 -- -----------------------------------------------------------------------------
@@ -218,7 +226,7 @@ WITH stats AS (
          max(placed_at)   AS last_order_at,
          count(*)         AS delivered_orders,
          sum(grand_total) AS lifetime_value
-  FROM orders
+  FROM ecom_order
   WHERE status = 'delivered'
   GROUP BY customer_id
 ),
@@ -231,9 +239,9 @@ scored AS (
   FROM stats st
 )
 SELECT
-  cu.id AS customer_id,
-  cu.full_name,
-  cu.phone,
+  cu.supplier_id    AS customer_id,
+  cu.supplier_name  AS customer_name,
+  cu.mobile,
   sc.first_order_at,
   sc.last_order_at,
   sc.recency_days,
@@ -250,7 +258,7 @@ SELECT
     ELSE 'needs_attention'
   END AS segment
 FROM scored sc
-JOIN customers cu ON cu.id = sc.customer_id;
+JOIN supplier cu ON cu.supplier_id = sc.customer_id;
 
 
 -- -----------------------------------------------------------------------------
@@ -261,7 +269,7 @@ CREATE OR REPLACE VIEW v_customer_cohorts AS
 WITH delivered AS (
   SELECT customer_id,
          date_trunc('month', placed_at AT TIME ZONE 'Asia/Dhaka')::date AS order_month
-  FROM orders
+  FROM ecom_order
   WHERE status = 'delivered'
 ),
 firsts AS (
@@ -292,7 +300,7 @@ SELECT
   round(100.0 * count(*) FILTER (WHERE o.status = 'delivered')
         / NULLIF(count(*) FILTER (WHERE o.status IN ('delivered', 'returned')), 0), 1) AS success_rate_pct,
   max(o.placed_at)                                         AS last_order_at
-FROM orders o
+FROM ecom_order o
 GROUP BY o.shipping_phone;
 
 
@@ -314,8 +322,8 @@ SELECT
   COALESCE(sum(s.collected_amount) FILTER (
     WHERE s.courier_payout_id IS NULL AND s.status IN ('delivered', 'partial_delivered')), 0)
                                                              AS cod_awaiting_payout
-FROM shipments s
-JOIN couriers c ON c.id = s.courier_id
+FROM shipment s
+JOIN courier c ON c.id = s.courier_id
 GROUP BY c.id, c.name;
 
 
@@ -333,8 +341,8 @@ SELECT
   COALESCE(sum(f.grand_total) FILTER (WHERE f.is_delivered), 0) AS delivered_revenue,
   count(DISTINCT f.customer_id) FILTER (WHERE f.is_booked) AS customers
 FROM v_order_facts f
-JOIN districts d      ON d.id = f.shipping_district_id
-JOIN shipping_zones z ON z.id = f.shipping_zone_id
+JOIN district d      ON d.id = f.shipping_district_id
+JOIN shipping_zone z ON z.id = f.shipping_zone_id
 GROUP BY d.id, d.name, z.name;
 
 
@@ -351,8 +359,8 @@ SELECT
   count(DISTINCT o.customer_id) FILTER (WHERE o.status <> 'cancelled') AS customers,
   COALESCE(sum(o.coupon_discount) FILTER (WHERE o.status = 'delivered'), 0) AS discount_given,
   COALESCE(sum(o.grand_total)     FILTER (WHERE o.status = 'delivered'), 0) AS delivered_revenue
-FROM coupons cp
-LEFT JOIN orders o ON o.coupon_id = cp.id
+FROM coupon cp
+LEFT JOIN ecom_order o ON o.coupon_id = cp.id
 GROUP BY cp.id, cp.code, cp.discount_type;
 
 
@@ -368,7 +376,7 @@ SELECT
   count(DISTINCT session_id) FILTER (WHERE event_name = 'begin_checkout')         AS sessions_began_checkout,
   count(DISTINCT session_id) FILTER (WHERE event_name = 'purchase')               AS sessions_purchased,
   count(DISTINCT session_id) FILTER (WHERE event_name IN ('click_whatsapp', 'click_call')) AS sessions_contacted
-FROM analytics_events
+FROM analytics_event
 GROUP BY 1;
 
 
@@ -387,13 +395,13 @@ SELECT
   sum(ci.quantity * ci.unit_price)        AS cart_value,
   ca.followed_up_by,
   ca.followed_up_at
-FROM carts ca
-JOIN cart_items ci ON ci.cart_id = ca.id
+FROM cart ca
+JOIN cart_item ci ON ci.cart_id = ca.id
 WHERE ca.status = 'active'
   AND ca.contact_phone IS NOT NULL
   AND ca.checkout_started_at < now() - interval '30 minutes'
   AND NOT EXISTS (
-    SELECT 1 FROM orders o
+    SELECT 1 FROM ecom_order o
     WHERE o.shipping_phone = ca.contact_phone
       AND o.placed_at >= ca.checkout_started_at
   )
@@ -401,43 +409,46 @@ GROUP BY ca.id;
 
 
 -- -----------------------------------------------------------------------------
--- Operations: stock alerts.
+-- Operations: stock alerts for sizes sold online.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_low_stock AS
 SELECT
-  w.name           AS warehouse,
-  v.id             AS variant_id,
-  v.sku,
-  p.name           AS product_name,
-  v.title          AS variant_title,
-  il.on_hand,
-  il.reserved,
-  il.available,
-  il.reorder_point
-FROM inventory_levels il
-JOIN product_variants v ON v.id = il.variant_id
-JOIN products p         ON p.id = v.product_id
-JOIN warehouses w       ON w.id = il.warehouse_id
-WHERE v.track_inventory
-  AND p.status = 'active'
-  AND il.available <= il.reorder_point;
+  w.warehouse_name                AS warehouse,
+  p.product_id,
+  p.product_code                  AS sku,
+  p.product_name,
+  pv.title                        AS variant_title,
+  sum(sb.quantity)                AS quantity,
+  sum(sb.reserved_quantity)       AS reserved,
+  sum(sb.available_quantity)      AS available,
+  p.reorder_level
+FROM stock_balance sb
+JOIN product p          ON p.product_id = sb.product_id
+JOIN product_variant pv ON pv.product_id = p.product_id
+JOIN warehouse w        ON w.warehouse_id = sb.warehouse_id
+WHERE p.is_active
+  AND p.product_type = 'Stock'
+  AND pv.status = 'active'
+GROUP BY w.warehouse_name, p.product_id, p.product_code, p.product_name, pv.title, p.reorder_level
+HAVING sum(sb.available_quantity) <= p.reorder_level;
 
 CREATE OR REPLACE VIEW v_expiring_stock AS
 SELECT
-  w.name                                     AS warehouse,
-  v.sku,
-  p.name                                     AS product_name,
-  v.title                                    AS variant_title,
+  w.warehouse_name                           AS warehouse,
+  p.product_code                             AS sku,
+  p.product_name,
+  pv.title                                   AS variant_title,
+  sb.batch_id,
   sb.batch_code,
   sb.expires_on,
   sb.expires_on - current_date               AS days_left,
-  sb.quantity_remaining,
-  sb.quantity_remaining * sb.unit_cost       AS value_at_cost
-FROM stock_batches sb
-JOIN product_variants v ON v.id = sb.variant_id
-JOIN products p         ON p.id = v.product_id
-JOIN warehouses w       ON w.id = sb.warehouse_id
-WHERE sb.quantity_remaining > 0
+  sb.quantity,
+  round(sb.quantity * sb.average_cost, 2)    AS value_at_cost
+FROM stock_balance sb
+JOIN product p               ON p.product_id = sb.product_id
+JOIN warehouse w             ON w.warehouse_id = sb.warehouse_id
+LEFT JOIN product_variant pv ON pv.product_id = p.product_id
+WHERE sb.quantity > 0
   AND sb.expires_on IS NOT NULL
   AND sb.expires_on <= current_date + 60;
 
