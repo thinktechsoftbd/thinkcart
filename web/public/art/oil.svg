@@ -1,0 +1,12 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><defs><radialGradient id='g' cx='50%' cy='45%' r='60%'><stop offset='0' stop-color='#fffbe6'/><stop offset='1' stop-color='#fbeab0'/></radialGradient></defs>
+  <rect width='400' height='400' fill='url(#g)'/>
+  <ellipse cx='200' cy='352' rx='120' ry='14' fill='#000' opacity='.08'/>
+  <rect x='176' y='40' width='48' height='34' rx='8' fill='#7c2d12'/>
+  <path d='M184 74h32v30q0 10 10 20l20 22q14 14 14 34v150q0 20-20 20H160q-20 0-20-20V180q0-20 14-34l20-22q10-10 10-20Z' fill='#d9a404' opacity='.95'/>
+  <path d='M152 180h14v160h-14z' fill='#fff' opacity='.3'/>
+  
+  <rect x='146' y='196' width='108' height='118' rx='14' fill='#fffdf7' stroke='#a16207' stroke-width='3'/>
+  <text x='200.0' y='226' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='800' fill='#126942' letter-spacing='1'>THINKCART</text>
+  <text x='200.0' y='269.0' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='24' font-weight='800' fill='#a16207'>MUSTARD</text>
+  <text x='200.0' y='298' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='12' font-weight='600' fill='#6b7280'>Cold pressed</text>
+</svg>

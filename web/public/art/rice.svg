@@ -1,0 +1,11 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><defs><radialGradient id='g' cx='50%' cy='45%' r='60%'><stop offset='0' stop-color='#fbf7ee'/><stop offset='1' stop-color='#efe4cc'/></radialGradient></defs>
+  <rect width='400' height='400' fill='url(#g)'/>
+  <ellipse cx='200' cy='352' rx='120' ry='14' fill='#000' opacity='.08'/>
+  <path d='M150 70q50 18 100 0l-6 30q66 40 66 140v60q0 48-48 48H138q-48 0-48-48v-60q0-100 66-140Z' fill='#efe2c4'/>
+  <path d='M150 92h100' stroke='#a16207' stroke-width='10' stroke-linecap='round'/>
+  
+  <rect x='130' y='170' width='140' height='120' rx='14' fill='#fffdf7' stroke='#9a3412' stroke-width='3'/>
+  <text x='200.0' y='200' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='800' fill='#126942' letter-spacing='1'>THINKCART</text>
+  <text x='200.0' y='244.0' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='24' font-weight='800' fill='#9a3412'>RED RICE</text>
+  <text x='200.0' y='274' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='12' font-weight='600' fill='#6b7280'>Unpolished</text>
+</svg>

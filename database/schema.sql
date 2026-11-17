@@ -3,7 +3,7 @@
 -- Target: PostgreSQL 15+ (uses UNIQUE ... NULLS NOT DISTINCT)
 --
 -- ERP prerequisites — these tables must already exist:
---   organization, lookup_data, acc_sub_class, unit, tax_group, batch, "user"
+--   organization, lookup_data, acc_sub_class, unit, tax_group, batch, "User"
 --
 -- ERP tables extended by the e-commerce module are defined here IN FULL
 -- (ERP columns first, e-commerce columns after the "-- e-commerce" marker):
@@ -21,7 +21,7 @@
 --   * ERP tables keep ERP style: <table>_id keys, varchar, numeric(18,4),
 --     timestamp(3) in UTC, created_by / updated_by.
 --   * E-commerce tables: id keys, numeric(12,2) BDT, text + CHECK, timestamptz.
---     Staff columns (created_by, assigned_to, …) reference "user"(id).
+--     Staff columns (created_by, assigned_to, …) reference "User"(id).
 --   * Customers are supplier rows with is_customer = true, keyed by
 --     supplier.mobile. Guests are customers with no password_hash.
 --   * Every sellable size is its own ERP product (a child of the listing product
@@ -533,45 +533,9 @@ CREATE TABLE warehouse (
 );
 CREATE UNIQUE INDEX ux_warehouse_code ON warehouse (organization_id, lower(warehouse_code));
 
--- If the ERP already has purchase documents, drop these two tables and point
--- stock_balance.purchase_order_item_id at the ERP purchase line instead.
-CREATE SEQUENCE purchase_order_number_seq START 1001;
-
-CREATE TABLE purchase_order (
-  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  object_id      uuid NOT NULL DEFAULT gen_random_uuid(),
-  po_number      text NOT NULL UNIQUE DEFAULT ('PO-' || nextval('purchase_order_number_seq')),
-  supplier_id    integer NOT NULL REFERENCES supplier(supplier_id),
-  warehouse_id   integer NOT NULL REFERENCES warehouse(warehouse_id),
-  status         text NOT NULL DEFAULT 'draft'
-                   CHECK (status IN ('draft', 'ordered', 'partially_received', 'received', 'cancelled')),
-  order_date     date NOT NULL DEFAULT current_date,
-  expected_date  date,
-  received_date  date,
-  subtotal       numeric(12,2) NOT NULL DEFAULT 0,
-  shipping_cost  numeric(12,2) NOT NULL DEFAULT 0,
-  other_cost     numeric(12,2) NOT NULL DEFAULT 0,
-  total_amount   numeric(12,2) GENERATED ALWAYS AS (subtotal + shipping_cost + other_cost) STORED,
-  paid_amount    numeric(12,2) NOT NULL DEFAULT 0,
-  notes          text,
-  created_by     integer REFERENCES "user"(id),
-  created_at     timestamptz NOT NULL DEFAULT now(),
-  updated_at     timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX ON purchase_order (supplier_id);
-
-CREATE TABLE purchase_order_item (
-  id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  object_id          uuid NOT NULL DEFAULT gen_random_uuid(),
-  purchase_order_id  bigint NOT NULL REFERENCES purchase_order(id) ON DELETE CASCADE,
-  product_id         integer NOT NULL REFERENCES product(product_id),
-  quantity_ordered   integer NOT NULL CHECK (quantity_ordered > 0),
-  quantity_received  integer NOT NULL DEFAULT 0 CHECK (quantity_received >= 0),
-  unit_cost          numeric(12,2) NOT NULL CHECK (unit_cost >= 0),
-  line_total         numeric(12,2) GENERATED ALWAYS AS (quantity_ordered * unit_cost) STORED
-);
-CREATE INDEX ON purchase_order_item (purchase_order_id);
-CREATE INDEX ON purchase_order_item (product_id);
+-- Purchasing uses the ERP's own purchase documents (public.purchase_order already exists in the
+-- ERP), so this file defines no purchase tables. stock_balance.purchase_order_item_id holds the ERP
+-- purchase line id without a foreign key.
 
 -- ERP table. Current stock per warehouse / product / batch (replaces inventory_levels
 -- and stock_batches). Web "reserved" stock = reserved_quantity.
@@ -603,8 +567,7 @@ CREATE TABLE stock_balance (
   CONSTRAINT fk_stock_balance_batch FOREIGN KEY (batch_id) REFERENCES batch(batch_id),
   CONSTRAINT fk_stock_balance_organization FOREIGN KEY (organization_id) REFERENCES organization(organization_id),
   CONSTRAINT fk_stock_balance_product FOREIGN KEY (product_id) REFERENCES product(product_id),
-  CONSTRAINT fk_stock_balance_warehouse FOREIGN KEY (warehouse_id) REFERENCES warehouse(warehouse_id),
-  CONSTRAINT fk_stock_balance_purchase_order_item FOREIGN KEY (purchase_order_item_id) REFERENCES purchase_order_item(id)
+  CONSTRAINT fk_stock_balance_warehouse FOREIGN KEY (warehouse_id) REFERENCES warehouse(warehouse_id)
 );
 CREATE INDEX idx_stock_balance_product ON stock_balance (organization_id, product_id);
 CREATE INDEX ix_stock_balance_expiry ON stock_balance (expires_on) WHERE expires_on IS NOT NULL AND quantity > 0;
@@ -669,7 +632,7 @@ CREATE TABLE campaign (
   starts_at      timestamptz NOT NULL,
   ends_at        timestamptz NOT NULL,
   is_active      boolean NOT NULL DEFAULT true,
-  created_by     integer REFERENCES "user"(id),
+  created_by     integer REFERENCES "User"(id),
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
   CHECK (ends_at > starts_at)
@@ -702,7 +665,7 @@ CREATE TABLE coupon (
   starts_at                 timestamptz,
   ends_at                   timestamptz,
   is_active                 boolean NOT NULL DEFAULT true,
-  created_by                integer REFERENCES "user"(id),
+  created_by                integer REFERENCES "User"(id),
   created_at                timestamptz NOT NULL DEFAULT now(),
   updated_at                timestamptz NOT NULL DEFAULT now(),
   CHECK (discount_type <> 'percentage' OR discount_value <= 100)
@@ -1218,7 +1181,7 @@ CREATE INDEX ON message_log USING brin (created_at);
 CREATE TABLE audit_log (
   id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   object_id    uuid NOT NULL DEFAULT gen_random_uuid(),
-  user_id      integer REFERENCES "user"(id),
+  user_id      integer REFERENCES "User"(id),
   action       text NOT NULL,                       -- create, update, delete, login, export
   entity_type  text NOT NULL,                       -- product, ecom_order, coupon…
   entity_id    bigint,
@@ -1245,7 +1208,7 @@ DECLARE
     'supplier', 'supplier_address', 'otp_code',
     'brand', 'category', 'product', 'product_category', 'product_variant', 'product_image',
     'tag', 'product_tag', 'collection', 'collection_product', 'product_relation', 'bundle_item',
-    'warehouse', 'purchase_order', 'purchase_order_item', 'stock_balance', 'stock_movement',
+    'warehouse', 'stock_balance', 'stock_movement',
     'campaign', 'campaign_item', 'coupon', 'coupon_product', 'coupon_category',
     'visitor_session', 'cart', 'cart_item', 'wishlist_item',
     'payment_method', 'ecom_order', 'ecom_order_item', 'ecom_order_status_history',

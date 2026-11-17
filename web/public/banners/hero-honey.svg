@@ -1,0 +1,24 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 700'>
+  <defs><linearGradient id='h' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#7c4a03'/><stop offset='1' stop-color='#d97706'/></linearGradient></defs>
+  <rect width='1600' height='700' fill='url(#h)'/>
+  <circle cx='1250' cy='350' r='300' fill='#fff' opacity='.12'/>
+  <circle cx='1440' cy='90' r='120' fill='#fff' opacity='.08'/>
+  <text x='110' y='210' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='34' font-weight='700' fill='#fde68a' letter-spacing='3'>FOREST FRESH</text>
+  <text x='110' y='320' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='92' font-weight='800' fill='#fff'>Pure Sundarban</text>
+  <text x='110' y='420' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='92' font-weight='800' fill='#fff'>honey</text>
+  <rect x='110' y='480' width='300' height='84' rx='42' fill='#fde68a'/>
+  <text x='260' y='534' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='32' font-weight='700' fill='#1f2937'>Shop honey →</text>
+  <g transform='translate(960 60) scale(1.45)'><defs><radialGradient id='g' cx='50%' cy='45%' r='60%'><stop offset='0' stop-color='#fff7e0'/><stop offset='1' stop-color='#fde9b8'/></radialGradient></defs>
+  <rect width='400' height='400' fill='url(#g)'/>
+  <ellipse cx='200' cy='352' rx='120' ry='14' fill='#000' opacity='.08'/>
+  <rect x='128' y='62' width='144' height='40' rx='10' fill='#5b3a12'/>
+  <rect x='120' y='96' width='160' height='16' rx='6' fill='#5b3a12' opacity='.85'/>
+  <path d='M110 128q0-16 16-16h148q16 0 16 16v200q0 22-22 22H132q-22 0-22-22Z' fill='#e8a317'/>
+  <path d='M126 140h18v190h-18z' fill='#fff' opacity='.25'/>
+  
+  <rect x='130' y='170' width='140' height='120' rx='14' fill='#fffdf7' stroke='#b45309' stroke-width='3'/>
+  <text x='200.0' y='200' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='800' fill='#126942' letter-spacing='1'>THINKCART</text>
+  <text x='200.0' y='244.0' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='24' font-weight='800' fill='#b45309'>HONEY</text>
+  <text x='200.0' y='274' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='12' font-weight='600' fill='#6b7280'>Pure &amp; raw</text>
+</g>
+</svg>

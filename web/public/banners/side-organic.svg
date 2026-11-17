@@ -1,0 +1,21 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 680 380'>
+  <defs><linearGradient id='s' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#126942'/><stop offset='1' stop-color='#22a263'/></linearGradient></defs>
+  <rect width='680' height='380' fill='url(#s)'/>
+  <text x='44' y='150' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='46' font-weight='800' fill='#fff'>Organic picks</text>
+  <text x='44' y='206' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='26' font-weight='600' fill='#fff' opacity='.9'>Certified &amp; clean</text>
+  <rect x='44' y='246' width='190' height='58' rx='29' fill='#fff'/>
+  <text x='139' y='284' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='22' font-weight='700' fill='#126942'>Shop now</text>
+  <g transform='translate(400 20) scale(.85)'><defs><radialGradient id='g' cx='50%' cy='45%' r='60%'><stop offset='0' stop-color='#effbea'/><stop offset='1' stop-color='#d7f0cc'/></radialGradient></defs>
+  <rect width='400' height='400' fill='url(#g)'/>
+  <ellipse cx='200' cy='352' rx='120' ry='14' fill='#000' opacity='.08'/>
+  <rect x='128' y='62' width='144' height='40' rx='10' fill='#126942'/>
+  <rect x='120' y='96' width='160' height='16' rx='6' fill='#126942' opacity='.85'/>
+  <path d='M110 128q0-16 16-16h148q16 0 16 16v200q0 22-22 22H132q-22 0-22-22Z' fill='#7fbf6a'/>
+  <path d='M126 140h18v190h-18z' fill='#fff' opacity='.25'/>
+  
+  <rect x='130' y='170' width='140' height='120' rx='14' fill='#fffdf7' stroke='#15803d' stroke-width='3'/>
+  <text x='200.0' y='200' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='800' fill='#126942' letter-spacing='1'>THINKCART</text>
+  <text x='200.0' y='244.0' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='24' font-weight='800' fill='#15803d'>ORGANIC</text>
+  <text x='200.0' y='274' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='12' font-weight='600' fill='#6b7280'>Superfood</text>
+</g>
+</svg>

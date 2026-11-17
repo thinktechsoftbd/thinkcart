@@ -6,7 +6,7 @@ ghorerbazar.com, built on top of the ThinkTech ERP database. The goal of this dr
 
 | File | What it is |
 |---|---|
-| [`database/schema.sql`](../database/schema.sql) | 55 tables (7 extended ERP tables + 48 e-commerce tables), indexes, constraints, triggers |
+| [`database/schema.sql`](../database/schema.sql) | 53 tables (7 extended ERP tables + 46 e-commerce tables), indexes, constraints, triggers |
 | [`database/seed_reference.sql`](../database/seed_reference.sql) | Lookup data: shipping zones, 8 divisions, 64 districts, payment methods, couriers, site settings |
 | [`database/analytics_views.sql`](../database/analytics_views.sql) | 13 reporting views + 1 materialized view |
 
@@ -19,7 +19,7 @@ psql -d thinkcart -f database/analytics_views.sql
 ```
 
 **ERP prerequisites.** These ERP tables must already exist: `organization`, `lookup_data`,
-`acc_sub_class`, `unit`, `tax_group`, `batch`, `"user"`.
+`acc_sub_class`, `unit`, `tax_group`, `batch`, `"User"`.
 
 ---
 
@@ -35,7 +35,7 @@ psql -d thinkcart -f database/analytics_views.sql
   `created_by` / `updated_by`. Their e-commerce columns come after a `-- e-commerce` marker.
 - **E-commerce tables:** `id` keys, `numeric(12,2)` BDT, text + CHECK, `timestamptz`.
 - **Staff columns** (`created_by`, `assigned_to`, `moderated_by`, `processed_by`, `changed_by`, …)
-  reference `"user"(id)`.
+  reference `"User"(id)`.
 - **`division`, `district`, `area`** carry ERP audit columns: `is_active`, `created_at`, `created_by`,
   `updated_at`, `updated_by`. Their `shipping_zone_id` is nullable (falls back to
   `site_setting.shipping.default_zone_code`).
@@ -56,7 +56,7 @@ psql -d thinkcart -f database/analytics_views.sql
 | `warehouses` | **`warehouse`** (ERP) | + `district_id` |
 | `inventory_levels` + `stock_batches` | **`stock_balance`** (ERP) | `quantity`, `reserved_quantity`, `available_quantity` replace on-hand / reserved / available. + `purchase_order_item_id`, `batch_code`, `manufactured_on`, `expires_on`, `quantity_received`, `received_at`. Reorder point is `product.reorder_level`. |
 | `inventory_movements` | **`stock_movement`** (ERP) | ERP movement types; + `reason_code` (`courier_return`, `customer_return`, `order_cancel`, `damage`, `expired`, `stock_count`). |
-| `roles`, `permissions`, `role_permissions`, `staff_users` | ERP `"user"` | Removed; staff come from the ERP. |
+| `roles`, `permissions`, `role_permissions`, `staff_users` | ERP `"User"` | Removed; staff come from the ERP. |
 
 ### Products, sizes and stock
 
@@ -95,7 +95,6 @@ product 4  "Gawa Ghee 1kg"         Stock, listing_type = simple  ── product_
 | 2 | Customers & suppliers | `supplier` (ERP), `supplier_address`, `otp_code` | MVP |
 | 3 | Catalogue | `brand` (ERP), `category` (ERP), `product` (ERP), `product_category`, `product_variant`, `product_image`, `tag`, `product_tag`, `collection`, `collection_product`, `product_relation`, `bundle_item` | MVP |
 | 4 | Stock | `warehouse` (ERP), `stock_balance` (ERP), `stock_movement` (ERP) | MVP |
-|   | Purchasing | `purchase_order`, `purchase_order_item` | Later (or use ERP purchasing) |
 | 5 | Promotions | `coupon`, `coupon_product`, `coupon_category` | MVP |
 |   | Flash sales | `campaign`, `campaign_item` | Later |
 | 6 | Sessions & carts | `visitor_session`, `cart`, `cart_item` | MVP |
@@ -107,7 +106,7 @@ product 4  "Gawa Ghee 1kg"         Stock, listing_type = simple  ── product_
 | 10 | Reviews & content | `product_review`, `review_image`, `banner`, `ecom_testimonial`, `ecom_page`, `site_setting` | MVP |
 | 11 | Tracking & audit | `analytics_event`, `message_log`, `audit_log` | MVP |
 
-Total: 55 tables (7 ERP, 48 e-commerce).
+Total: 53 tables (7 ERP, 46 e-commerce). Purchasing uses the ERP's own purchase documents.
 
 ---
 
@@ -289,8 +288,7 @@ Refresh the materialized view on a schedule: `REFRESH MATERIALIZED VIEW CONCURRE
 3. **`batch` vs `stock_balance` batch columns.** If ERP `batch` already stores batch number,
    manufacturing and expiry dates, drop `batch_code`, `manufactured_on`, `expires_on` from
    `stock_balance`.
-4. **Purchasing.** If the ERP already has purchase orders / receipts, drop `purchase_order` and
-   `purchase_order_item` and link `stock_balance.purchase_order_item_id` to the ERP purchase line.
+4. **Purchasing.** Uses the ERP's purchase documents; `stock_balance.purchase_order_item_id` holds the ERP purchase line id (no foreign key yet).
 5. **When is stock reserved:** at order placement, or at call-centre confirmation? The draft assumes
    confirmation, because many COD orders are fake.
 6. **Advance payment:** do outside-Dhaka COD orders pay the delivery fee in advance via bKash?

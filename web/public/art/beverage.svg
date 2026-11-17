@@ -1,0 +1,12 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><defs><radialGradient id='g' cx='50%' cy='45%' r='60%'><stop offset='0' stop-color='#effaf1'/><stop offset='1' stop-color='#d3efd9'/></radialGradient></defs>
+  <rect width='400' height='400' fill='url(#g)'/>
+  <ellipse cx='200' cy='352' rx='120' ry='14' fill='#000' opacity='.08'/>
+  <ellipse cx='150' cy='118' rx='16' ry='24' fill='#86c78f' transform='rotate(-20 150 118)'/><ellipse cx='186' cy='108' rx='16' ry='24' fill='#86c78f' transform='rotate(10 186 108)'/><ellipse cx='222' cy='112' rx='16' ry='24' fill='#86c78f' transform='rotate(-8 222 112)'/><ellipse cx='256' cy='120' rx='16' ry='24' fill='#86c78f' transform='rotate(18 256 120)'/>
+  <path d='M100 130h200l-14 196q-2 22-24 22H138q-22 0-24-22Z' fill='#3f8f4f'/>
+  <rect x='100' y='130' width='200' height='22' fill='#14532d'/>
+  
+  <rect x='130' y='178' width='140' height='120' rx='14' fill='#fffdf7' stroke='#166534' stroke-width='3'/>
+  <text x='200.0' y='208' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='800' fill='#126942' letter-spacing='1'>THINKCART</text>
+  <text x='200.0' y='252.0' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='19' font-weight='800' fill='#166534'>GREEN TEA</text>
+  <text x='200.0' y='282' text-anchor='middle' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='12' font-weight='600' fill='#6b7280'>Hill garden</text>
+</svg>
