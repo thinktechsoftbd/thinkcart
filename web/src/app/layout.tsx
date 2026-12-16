@@ -20,7 +20,8 @@ export const viewport: Viewport = { themeColor: "#126942" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${bangla.variable}`}>
-      <body className="flex min-h-screen flex-col font-sans">
+      {/* Browser extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body> before hydration. Only this element's own attributes are exempt; children are still checked. */}
+      <body className="flex min-h-screen flex-col font-sans" suppressHydrationWarning>
         <CartProvider>
           <Header />
           <main className="flex-1">{children}</main>
