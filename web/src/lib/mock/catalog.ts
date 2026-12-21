@@ -6,10 +6,9 @@ import type {
   ProductCard,
   ProductDetail,
   ProductQuery,
-  ProductVariant,
   Review,
 } from "../types";
-import { badges, banners, brands, categories, products, reviewSeed, testimonials, type MockProduct, type MockVariant } from "./data";
+import { badges, banners, brands, categories, products, reviewSeed, testimonials, type MockProduct } from "./data";
 
 const discount = (price: number, compareAt: number | null) =>
   compareAt && compareAt > price ? Math.round(((compareAt - price) / compareAt) * 100) : null;
@@ -21,55 +20,30 @@ function ratingOf(product: MockProduct) {
   return { reviews, count, average };
 }
 
-export function variantById(variantId: number): { product: MockProduct; variant: MockVariant } | null {
-  for (const product of products) {
-    const variant = product.variants.find((v) => v.id === variantId);
-    if (variant) return { product, variant };
-  }
-  return null;
+export function productById(productId: number): MockProduct | null {
+  return products.find((p) => p.id === productId) ?? null;
 }
 
+const compareAtOf = (product: MockProduct) =>
+  product.compareAt && product.compareAt > product.price ? product.compareAt : null;
+
 export function toCard(product: MockProduct): ProductCard {
-  const variant = product.variants[0];
   const { count, average } = ratingOf(product);
   return {
     productId: product.id,
     slug: product.slug,
     name: product.name,
     nameLocal: product.nameLocal,
+    packLabel: product.packLabel,
     imageUrl: `/art/${product.art}.svg`,
     brandName: brands.find((b) => b.brandId === product.brandId)?.name ?? null,
-    defaultVariantId: variant.id,
-    variantTitle: variant.title,
-    variantCount: product.variants.length,
-    price: variant.price,
-    compareAtPrice: variant.compareAt && variant.compareAt > variant.price ? variant.compareAt : null,
-    discountPercent: discount(variant.price, variant.compareAt),
-    inStock: product.variants.some((v) => v.stock > 0),
+    price: product.price,
+    compareAtPrice: compareAtOf(product),
+    discountPercent: discount(product.price, product.compareAt),
+    inStock: product.stock > 0,
     badges: product.badges.map((slug) => badges[slug]).filter(Boolean),
     averageRating: average,
     reviewCount: count,
-  };
-}
-
-function toVariant(variant: MockVariant, index: number): ProductVariant {
-  return {
-    variantId: variant.id,
-    productId: variant.productId,
-    sku: variant.sku,
-    title: variant.title,
-    packSize: variant.packSize,
-    packUnit: variant.packUnit,
-    weightG: variant.weightG,
-    price: variant.price,
-    compareAtPrice: variant.compareAt && variant.compareAt > variant.price ? variant.compareAt : null,
-    discountPercent: discount(variant.price, variant.compareAt),
-    inStock: variant.stock > 0,
-    availableQuantity: variant.stock,
-    minOrderQty: 1,
-    maxOrderQty: 10,
-    isDefault: index === 0,
-    imageUrl: null,
   };
 }
 
@@ -112,14 +86,14 @@ export function mockProducts(q: ProductQuery): Paged<ProductCard> {
     if (q.brand && brands.find((b) => b.brandId === p.brandId)?.slug !== q.brand) return false;
     if (q.tag && !p.badges.includes(q.tag)) return false;
     if (term && !`${p.name} ${p.nameLocal ?? ""} ${p.short}`.toLowerCase().includes(term)) return false;
-    const price = p.variants[0].price;
+    const price = p.price;
     if (q.minPrice !== undefined && price < q.minPrice) return false;
     if (q.maxPrice !== undefined && price > q.maxPrice) return false;
     return true;
   });
   const sorters: Record<string, (a: MockProduct, b: MockProduct) => number> = {
-    price_asc: (a, b) => a.variants[0].price - b.variants[0].price,
-    price_desc: (a, b) => b.variants[0].price - a.variants[0].price,
+    price_asc: (a, b) => a.price - b.price,
+    price_desc: (a, b) => b.price - a.price,
     best_selling: (a, b) => b.sold - a.sold,
     newest: (a, b) => b.id - a.id,
     name: (a, b) => a.name.localeCompare(b.name),
@@ -143,6 +117,18 @@ export function mockProduct(slug: string): ProductDetail | null {
     slug: product.slug,
     name: product.name,
     nameLocal: product.nameLocal,
+    sku: product.sku,
+    packLabel: product.packLabel,
+    packSize: product.packSize,
+    packUnit: product.packUnit,
+    weightG: product.weightG,
+    price: product.price,
+    compareAtPrice: compareAtOf(product),
+    discountPercent: discount(product.price, product.compareAt),
+    inStock: product.stock > 0,
+    availableQuantity: product.stock,
+    minOrderQty: 1,
+    maxOrderQty: 10,
     shortDescription: product.short,
     description: product.description,
     videoUrl: product.videoUrl,
@@ -153,10 +139,9 @@ export function mockProduct(slug: string): ProductDetail | null {
     category: { categoryId: category.categoryId, slug: category.slug, name: category.name },
     breadcrumbs: [{ name: category.name, slug: category.slug }],
     images: [
-      { url: `/art/${product.art}.svg`, altText: product.name, variantId: null },
-      { url: `/art/${product.category}.svg`, altText: category.name, variantId: null },
+      { url: `/art/${product.art}.svg`, altText: product.name },
+      { url: `/art/${product.category}.svg`, altText: category.name },
     ],
-    variants: product.variants.map(toVariant),
     badges: product.badges.map((s) => badges[s]).filter(Boolean),
     rating: {
       average,
@@ -186,13 +171,13 @@ export function mockReviews(slug: string, limit = 10, offset = 0): Paged<Review>
   return { items: all.slice(offset, offset + limit), totalCount: all.length, limit, offset };
 }
 
-export function mockRecommendations(variantIds: number[], limit = 8): ProductCard[] {
-  const inCart = new Set(variantIds.map((id) => variantById(id)?.product.id));
+export function mockRecommendations(productIds: number[], limit = 8): ProductCard[] {
+  const inCart = new Set(productIds);
   const picks = new Map<number, MockProduct>();
-  for (const id of variantIds) {
-    const hit = variantById(id);
-    if (!hit) continue;
-    for (const s of [...hit.product.together, ...hit.product.related]) {
+  for (const id of productIds) {
+    const product = productById(id);
+    if (!product) continue;
+    for (const s of [...product.together, ...product.related]) {
       const p = bySlug(s);
       if (p && !inCart.has(p.id)) picks.set(p.id, p);
     }

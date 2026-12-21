@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { money, withVariant } from "@/lib/format";
+import { money } from "@/lib/format";
 import type { ProductCard as Card } from "@/lib/types";
 import { StarIcon } from "@/components/ui/Icons";
 import { AddToCartButton } from "./AddToCartButton";
@@ -25,9 +25,12 @@ export function ProductCard({ product }: { product: Card }) {
       </Link>
 
       <div className="flex flex-1 flex-col gap-2 p-3.5">
-        <Link href={`/products/${product.slug}`} className="line-clamp-2 min-h-10 text-sm font-medium leading-5 text-zinc-800 hover:text-brand-700" prefetch={false}>
-          {product.variantCount === 1 ? withVariant(product.name, product.variantTitle) : product.name}
-        </Link>
+        <div className="min-h-10">
+          <Link href={`/products/${product.slug}`} className="line-clamp-2 text-sm font-medium leading-5 text-zinc-800 hover:text-brand-700" prefetch={false}>
+            {product.name}
+          </Link>
+          {product.packLabel && <p className="mt-0.5 text-xs text-zinc-500">{product.packLabel}</p>}
+        </div>
         {product.reviewCount > 0 && product.averageRating !== null && (
           <div className="flex items-center gap-1 text-xs text-zinc-500">
             <StarIcon size={13} className="text-amber-400" />
@@ -37,9 +40,8 @@ export function ProductCard({ product }: { product: Card }) {
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2">
           <span className="text-base font-bold text-brand-800">{money(product.price)}</span>
           {product.compareAtPrice ? <span className="text-sm text-zinc-400 line-through">{money(product.compareAtPrice)}</span> : null}
-          {product.variantCount > 1 && <span className="text-xs text-zinc-500">· {product.variantTitle}</span>}
         </div>
-        <AddToCartButton variantId={product.defaultVariantId} name={product.name} inStock={product.inStock} />
+        <AddToCartButton productId={product.productId} name={product.name} inStock={product.inStock} />
       </div>
     </article>
   );

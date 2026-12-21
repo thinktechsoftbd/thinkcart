@@ -1,0 +1,109 @@
+THINKCART STOREFRONT API - ENDPOINT LIST (v1)
+=============================================
+
+Base URL : {THINKCART_API_URL}/api/thinkcart      e.g. http://localhost:5291/api/thinkcart
+Format   : JSON (camelCase). Money = number in BDT. Dates = ISO-8601 UTC.
+Errors   : { "error": "message" }  ->  400 validation | 401 unauthorized | 404 not found | 409 conflict
+Auth     : [S] Storefront  = integration token (scope thinkcart.storefront) OR customer token
+           [C] Customer    = customer access token only (from /auth/*)
+
+Integration token (server-to-server, not under /api/thinkcart):
+  POST /api/security/integration/token          body { clientId, clientSecret }
+
+
+---------------------------------------------
+1. CATALOGUE                              [S]
+---------------------------------------------
+GET    /site                                    Store info (name, hotline, social, checkout flags)
+GET    /home                                    Home page (banners, categories, top selling, brands, collections)
+GET    /categories                              Category tree
+GET    /categories/{slug}                       One category              e.g. /categories/honey
+GET    /brands                                  All brands
+GET    /collections/{slug}?limit=24&offset=0    Collection + its products e.g. /collections/best-selling
+GET    /products                                Product list (paged)
+GET    /products/{slug}                         Product detail            e.g. /products/sundarban-honey
+GET    /products/{slug}/related?limit=12        Related products
+GET    /products/{slug}/reviews?limit=10&offset=0   Approved reviews (paged)
+POST   /products/{slug}/reviews                 Add review   body { reviewerName, reviewerEmail?, rating, isRecommended?, comment, imageUrls? }
+GET    /search/suggest?q=                       Search suggestions (max 8)  e.g. /search/suggest?q=hon
+GET    /pages/{slug}                            Static page               e.g. /pages/about-us
+POST   /events                                  Analytics    body { sessionId?, events: [...] } (max 50)
+
+/products query parameters (all optional):
+  search     free text                          /products?search=honey
+  category   category slug (incl. sub-cats)     /products?category=honey
+  brand      brand slug                         /products?brand=sonar-gaon
+  tag        tag slug                           /products?tag=organic
+  sort       featured (default) | newest | price_asc | price_desc | best_selling | name
+                                                /products?sort=price_asc
+  minPrice   number (BDT)                       /products?minPrice=500
+  maxPrice   number (BDT)                       /products?maxPrice=1500
+  limit      page size, default 24              /products?limit=12
+  offset     skip N items, default 0            /products?limit=24&offset=24   (page 2)
+
+  Combined:  /products?category=honey&brand=sonar-gaon&sort=price_desc&minPrice=500&maxPrice=2000&limit=24&offset=0
+
+  Response:  { items: ProductCard[], totalCount, limit, offset }
+
+
+---------------------------------------------
+2. CART                                   [S]
+---------------------------------------------
+POST   /carts                                   Create cart      body { items?: [{ productId, quantity }] }
+GET    /carts/{cartId}                          Get cart (404 if missing/converted)
+PUT    /carts/{cartId}/items                    Set item qty     body { productId, quantity }  (0 = remove)
+DELETE /carts/{cartId}/items/{productId}        Remove item
+PUT    /carts/{cartId}/contact                  Save contact     body { name?, phone?, address? }
+GET    /carts/{cartId}/recommendations?limit=8  "You may also like"
+
+
+---------------------------------------------
+3. CHECKOUT & ORDER TRACKING              [S]
+---------------------------------------------
+GET    /checkout/options                        Payment methods + shipping zones
+GET    /locations/districts                     Districts
+GET    /locations/districts/{districtId}/areas  Areas of a district     e.g. /locations/districts/1/areas
+POST   /checkout/quote                          Price quote  body { cartId, districtId, areaId?, couponCode? }
+POST   /checkout/orders                         Place order  body { cartId, customerName, phone, email?, districtId,
+                                                                    areaId?, address, note?, paymentMethodCode, couponCode? }
+GET    /orders/track?orderNumber=&phone=        Guest order tracking
+                                                e.g. /orders/track?orderNumber=TC-100245&phone=01712345678
+
+
+---------------------------------------------
+4. CUSTOMER AUTH                          [S]
+---------------------------------------------
+POST   /auth/register                           body { fullName, mobile, email?, password, otpCode? }
+POST   /auth/login                              body { login (mobile or email), password }
+POST   /auth/otp/request                        body { mobile, purpose: login | register | reset_password }
+POST   /auth/otp/login                          body { mobile, code }
+POST   /auth/password/reset                     body { mobile, code, newPassword }
+POST   /auth/refresh                            body { refreshToken }
+POST   /auth/logout                             body { refreshToken }
+
+
+---------------------------------------------
+5. CUSTOMER ACCOUNT                       [C]
+---------------------------------------------
+GET    /account/dashboard                       Profile + stats + 5 recent orders
+GET    /account/profile                         Profile
+PUT    /account/profile                         body { fullName, email?, gender?, dateOfBirth? }
+PUT    /account/password                        body { currentPassword, newPassword }
+GET    /account/orders?status=&limit=10&offset=0   My orders (paged)   e.g. /account/orders?status=delivered
+GET    /account/orders/{orderNumber}            Order detail
+GET    /account/addresses                       Address book
+POST   /account/addresses                       Add address
+PUT    /account/addresses/{addressId}           Update address
+DELETE /account/addresses/{addressId}           Delete address
+GET    /account/wishlist                        Wishlist
+PUT    /account/wishlist/{productId}            Add to wishlist
+DELETE /account/wishlist/{productId}            Remove from wishlist
+
+
+---------------------------------------------
+6. STOREFRONT (Next.js) INTERNAL ROUTE
+---------------------------------------------
+GET    /api/auth/expired?next=/home             Clears session cookies, redirects to /login
+
+
+Full request/response shapes: docs/api-contract.md

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getAreasAction, placeOrderAction, quoteAction, saveCheckoutContactAction } from "@/lib/actions";
-import { money, normalizeMobile, withVariant } from "@/lib/format";
+import { money, normalizeMobile, withPackLabel } from "@/lib/format";
 import type { Address, AreaOption, CheckoutOptions, CheckoutQuote, CustomerProfile, DistrictOption } from "@/lib/types";
 import { useCart } from "@/components/cart/CartProvider";
 import { ProductImage } from "@/components/product/ProductImage";
@@ -35,7 +35,7 @@ export function CheckoutForm({ options, districts, profile, addresses }: Props) 
   const [rawQuote, setRawQuote] = useState<CheckoutQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
-  const cartKey = useMemo(() => cart?.items.map((i) => `${i.variantId}:${i.quantity}`).join(",") ?? "", [cart]);
+  const cartKey = useMemo(() => cart?.items.map((i) => `${i.productId}:${i.quantity}`).join(",") ?? "", [cart]);
   const quoteSeq = useRef(0);
 
   useEffect(() => {
@@ -132,20 +132,20 @@ export function CheckoutForm({ options, districts, profile, addresses }: Props) 
           ) : (
             <ul className={`divide-y divide-zinc-100 ${cartPending ? "opacity-70" : ""}`}>
               {items.map((item) => (
-                <li key={item.variantId} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                <li key={item.productId} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
                   <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-100 bg-zinc-50 p-1">
                     <ProductImage src={item.imageUrl} alt={item.name} className="h-full w-full" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-sm font-medium text-zinc-800">{withVariant(item.name, item.variantTitle)}</p>
+                    <p className="line-clamp-2 text-sm font-medium text-zinc-800">{withPackLabel(item.name, item.packLabel)}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm">
                       <span className="text-zinc-500">Qty</span>
-                      <QuantityStepper size="sm" value={item.quantity} max={item.maxOrderQty ?? 99} onChange={(q) => setQuantity(item.variantId, q)} disabled={cartPending} />
+                      <QuantityStepper size="sm" value={item.quantity} max={item.maxOrderQty ?? 99} onChange={(q) => setQuantity(item.productId, q)} disabled={cartPending} />
                       {!item.inStock && <span className="text-xs font-medium text-rose-600">Out of stock</span>}
                     </div>
                   </div>
                   <span className="font-semibold text-zinc-900">{money(item.lineTotal)}</span>
-                  <button type="button" onClick={() => remove(item.variantId)} className="text-zinc-400 hover:text-rose-600" aria-label={`Remove ${item.name}`}>
+                  <button type="button" onClick={() => remove(item.productId)} className="text-zinc-400 hover:text-rose-600" aria-label={`Remove ${item.name}`}>
                     <XIcon size={18} />
                   </button>
                 </li>

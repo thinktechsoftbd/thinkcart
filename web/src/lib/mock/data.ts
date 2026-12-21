@@ -57,19 +57,7 @@ export const badges: Record<string, Badge> = {
   organic: { name: "Organic Certified", slug: "organic", color: "#047857" },
 };
 
-export type MockVariant = {
-  id: number;
-  productId: number;
-  sku: string;
-  title: string;
-  packSize: number | null;
-  packUnit: string | null;
-  weightG: number;
-  price: number;
-  compareAt: number | null;
-  stock: number;
-};
-
+/** One sellable product — every pack size is its own product with its own slug, SKU, price and stock. */
 export type MockProduct = {
   id: number;
   slug: string;
@@ -85,21 +73,34 @@ export type MockProduct = {
   origin: string | null;
   featured: boolean;
   sold: number;
-  variants: MockVariant[];
+  sku: string;
+  packLabel: string | null;
+  packSize: number | null;
+  packUnit: string | null;
+  weightG: number;
+  price: number;
+  compareAt: number | null;
+  stock: number;
+  /** Product slugs. */
   related: string[];
+  /** Product slugs. */
   together: string[];
 };
 
-let nextVariantId = 101;
-let nextSkuProductId = 1001;
+type Pack = {
+  label: string | null;
+  packSize: number | null;
+  packUnit: string | null;
+  weightG: number;
+  price: number;
+  compareAt: number | null;
+  stock: number;
+};
 
-function v(title: string, price: number, compareAt: number | null, weightG: number, stock = 40): MockVariant {
-  const match = /^([\d.]+)\s*(g|kg|ml|l|pcs)/i.exec(title.replace("liter", "l").replace("gm", "g"));
+function pack(label: string, price: number, compareAt: number | null, weightG: number, stock = 40): Pack {
+  const match = /^([\d.]+)\s*(g|kg|ml|l|pcs)/i.exec(label.replace("liter", "l").replace("gm", "g"));
   return {
-    id: nextVariantId++,
-    productId: nextSkuProductId++,
-    sku: "",
-    title,
+    label: match ? label : null,
     packSize: match ? Number(match[1]) : null,
     packUnit: match ? match[2].toLowerCase() : null,
     weightG,
@@ -113,7 +114,13 @@ function about(intro: string, points: string[], use: string): string {
   return `<p>${intro}</p><h3>Why you'll love it</h3><ul>${points.map((point) => `<li>${point}</li>`).join("")}</ul><h3>How to use</h3><p>${use}</p><h3>Storage</h3><p>Keep the lid tightly closed and store in a cool, dry place away from direct sunlight.</p>`;
 }
 
-type Seed = Omit<MockProduct, "id" | "variants"> & { variants: MockVariant[] };
+/**
+ * A seed groups the pack sizes of one line ("Sundarban Honey" 500g / 1kg) only to keep this file short;
+ * each pack is expanded into its own product below. `related` / `together` name seed slugs.
+ */
+type Seed = Omit<MockProduct, "id" | "sku" | "packLabel" | "packSize" | "packUnit" | "weightG" | "price" | "compareAt" | "stock"> & {
+  packs: Pack[];
+};
 const seeds: Seed[] = [
   {
     slug: "sundarban-honey",
@@ -133,7 +140,7 @@ const seeds: Seed[] = [
     origin: "Sundarbans, Bangladesh",
     featured: true,
     sold: 980,
-    variants: [v("500g", 1250, 1350, 650), v("1kg", 2300, 2500, 1200)],
+    packs: [pack("500g", 1250, 1350, 650), pack("1kg", 2300, 2500, 1200)],
     related: ["black-seed-honey", "lychee-flower-honey", "cashew-nuts"],
     together: ["deshi-mustard-oil"],
   },
@@ -155,7 +162,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: true,
     sold: 640,
-    variants: [v("500g", 800, null, 650), v("1kg", 1600, null, 1200)],
+    packs: [pack("500g", 800, null, 650), pack("1kg", 1600, null, 1200)],
     related: ["sundarban-honey", "lychee-flower-honey"],
     together: ["chia-seeds"],
   },
@@ -177,7 +184,7 @@ const seeds: Seed[] = [
     origin: "Dinajpur, Bangladesh",
     featured: false,
     sold: 410,
-    variants: [v("250g", 350, null, 350), v("500g", 700, null, 650), v("1kg", 1300, 1400, 1200)],
+    packs: [pack("250g", 350, null, 350), pack("500g", 700, null, 650), pack("1kg", 1300, 1400, 1200)],
     related: ["sundarban-honey", "black-seed-honey"],
     together: [],
   },
@@ -199,7 +206,7 @@ const seeds: Seed[] = [
     origin: "Sirajganj, Bangladesh",
     featured: true,
     sold: 1250,
-    variants: [v("1 liter", 340, null, 1050), v("2 liter", 680, null, 2050), v("5 liter", 1700, 1800, 5100)],
+    packs: [pack("1 liter", 340, null, 1050), pack("2 liter", 680, null, 2050), pack("5 liter", 1700, 1800, 5100)],
     related: ["gawa-ghee", "turmeric-powder"],
     together: ["gawa-ghee"],
   },
@@ -221,7 +228,7 @@ const seeds: Seed[] = [
     origin: "Pabna, Bangladesh",
     featured: true,
     sold: 870,
-    variants: [v("500g", 950, 1000, 700), v("1kg", 1890, 1990, 1300)],
+    packs: [pack("500g", 950, 1000, 700), pack("1kg", 1890, 1990, 1300)],
     related: ["deshi-mustard-oil", "coconut-oil"],
     together: ["deshi-mustard-oil"],
   },
@@ -243,7 +250,7 @@ const seeds: Seed[] = [
     origin: "Sri Lanka",
     featured: false,
     sold: 220,
-    variants: [v("500ml", 1260, null, 650), v("1 liter", 2080, null, 1200)],
+    packs: [pack("500ml", 1260, null, 650), pack("1 liter", 2080, null, 1200)],
     related: ["gawa-ghee", "moringa-powder"],
     together: [],
   },
@@ -265,7 +272,7 @@ const seeds: Seed[] = [
     origin: "Saudi Arabia",
     featured: true,
     sold: 760,
-    variants: [v("500g", 1100, null, 600), v("1kg", 2200, null, 1100)],
+    packs: [pack("500g", 1100, null, 600), pack("1kg", 2200, null, 1100)],
     related: ["medjool-dates", "sukkari-dates"],
     together: ["almonds"],
   },
@@ -287,7 +294,7 @@ const seeds: Seed[] = [
     origin: "Egypt",
     featured: false,
     sold: 300,
-    variants: [v("1kg", 2500, null, 1100)],
+    packs: [pack("1kg", 2500, null, 1100)],
     related: ["ajwa-dates", "sukkari-dates"],
     together: [],
   },
@@ -309,7 +316,7 @@ const seeds: Seed[] = [
     origin: "Saudi Arabia",
     featured: false,
     sold: 280,
-    variants: [v("1kg", 1500, null, 1100), v("3kg", 4500, null, 3200, 12)],
+    packs: [pack("1kg", 1500, null, 1100), pack("3kg", 4500, null, 3200, 12)],
     related: ["ajwa-dates", "medjool-dates"],
     together: [],
   },
@@ -331,7 +338,7 @@ const seeds: Seed[] = [
     origin: "Vietnam",
     featured: true,
     sold: 520,
-    variants: [v("500g", 1050, null, 550), v("1kg", 2000, null, 1050)],
+    packs: [pack("500g", 1050, null, 550), pack("1kg", 2000, null, 1050)],
     related: ["almonds", "chia-seeds"],
     together: ["almonds"],
   },
@@ -353,7 +360,7 @@ const seeds: Seed[] = [
     origin: "USA",
     featured: true,
     sold: 610,
-    variants: [v("500g", 850, null, 550), v("1kg", 1600, null, 1050)],
+    packs: [pack("500g", 850, null, 550), pack("1kg", 1600, null, 1050)],
     related: ["cashew-nuts", "chia-seeds"],
     together: ["cashew-nuts"],
   },
@@ -375,7 +382,7 @@ const seeds: Seed[] = [
     origin: "Mexico",
     featured: false,
     sold: 240,
-    variants: [v("250g", 300, null, 280), v("500g", 560, null, 540)],
+    packs: [pack("250g", 300, null, 280), pack("500g", 560, null, 540)],
     related: ["almonds", "moringa-powder"],
     together: [],
   },
@@ -397,7 +404,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: false,
     sold: 330,
-    variants: [v("200g", 180, null, 220), v("500g", 420, null, 520)],
+    packs: [pack("200g", 180, null, 220), pack("500g", 420, null, 520)],
     related: ["cumin-powder", "shahi-masala-combo"],
     together: ["cumin-powder"],
   },
@@ -419,7 +426,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: false,
     sold: 260,
-    variants: [v("250g", 450, null, 270), v("500g", 880, null, 520)],
+    packs: [pack("250g", 450, null, 270), pack("500g", 880, null, 520)],
     related: ["turmeric-powder", "shahi-masala-combo"],
     together: ["turmeric-powder"],
   },
@@ -441,7 +448,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: true,
     sold: 190,
-    variants: [v("Combo pack", 1600, 1700, 1300)],
+    packs: [pack("Combo pack", 1600, 1700, 1300)],
     related: ["turmeric-powder", "cumin-powder"],
     together: [],
   },
@@ -463,7 +470,7 @@ const seeds: Seed[] = [
     origin: "Sylhet, Bangladesh",
     featured: false,
     sold: 150,
-    variants: [v("100g", 350, null, 150), v("250g", 800, null, 320)],
+    packs: [pack("100g", 350, null, 150), pack("250g", 800, null, 320)],
     related: ["moringa-powder"],
     together: [],
   },
@@ -485,7 +492,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: false,
     sold: 200,
-    variants: [v("5kg", 675, null, 5100, 25)],
+    packs: [pack("5kg", 675, null, 5100, 25)],
     related: ["masoor-dal"],
     together: ["masoor-dal"],
   },
@@ -507,7 +514,7 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: false,
     sold: 340,
-    variants: [v("1kg", 170, null, 1050)],
+    packs: [pack("1kg", 170, null, 1050)],
     related: ["red-rice"],
     together: [],
   },
@@ -529,23 +536,41 @@ const seeds: Seed[] = [
     origin: "Bangladesh",
     featured: false,
     sold: 120,
-    variants: [v("100g", 400, null, 130)],
+    packs: [pack("100g", 400, null, 130)],
     related: ["chia-seeds", "green-tea"],
     together: [],
   },
 ];
 
-export const products: MockProduct[] = seeds.map((seed, index) => {
-  const id = index + 1;
-  return {
-    ...seed,
-    id,
-    variants: seed.variants.map((variant, position) => ({
-      ...variant,
-      sku: `${seed.slug.toUpperCase().replace(/-/g, "").slice(0, 8)}-${position + 1}`,
-    })),
-  };
-});
+const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const productSlug = (seed: Seed, p: Pack) => (seed.packs.length > 1 && p.label ? `${seed.slug}-${slugify(p.label)}` : seed.slug);
+
+/** Seed slug → slug of its first (smallest) pack, for related / together links. */
+const leadSlug = new Map(seeds.map((seed) => [seed.slug, productSlug(seed, seed.packs[0])]));
+
+export const products: MockProduct[] = seeds.flatMap((seed) => {
+  const { packs, ...rest } = seed;
+  const slugs = packs.map((p) => productSlug(seed, p));
+  return packs.map((p, position) => ({
+    ...rest,
+    id: 0,
+    slug: slugs[position],
+    sku: `${seed.slug.toUpperCase().replace(/-/g, "").slice(0, 8)}-${position + 1}`,
+    packLabel: p.label,
+    packSize: p.packSize,
+    packUnit: p.packUnit,
+    weightG: p.weightG,
+    price: p.price,
+    compareAt: p.compareAt,
+    stock: p.stock,
+    badges: p.compareAt && p.compareAt > p.price ? rest.badges : rest.badges.filter((b) => b !== "offer"),
+    sold: Math.round(seed.sold / (position + 1)),
+    // Other pack sizes of the same line first, then the seed's related lines.
+    related: [...slugs.filter((_, i) => i !== position), ...seed.related.map((r) => leadSlug.get(r) ?? r)],
+    together: seed.together.map((t) => leadSlug.get(t) ?? t),
+  }));
+}).map((product, index) => ({ ...product, id: index + 1 }));
 
 export const banners: Banner[] = [
   { bannerId: 1, title: "Pure honey, straight from the forest", imageUrl: "/banners/hero-honey.svg", mobileImageUrl: null, linkUrl: "/products?category=honey", placement: "home_hero" },
@@ -563,11 +588,11 @@ export const testimonials: Testimonial[] = [
 ];
 
 export const reviewSeed: Record<string, Review[]> = {
-  "sundarban-honey": [
+  "sundarban-honey-500g": [
     { reviewId: "r1", reviewerName: "Farzana K.", rating: 5, isRecommended: true, comment: "Thin, aromatic and clearly raw. Will buy the 1kg next time.", images: [], isVerifiedPurchase: true, createdAt: "2026-10-18T09:20:00Z" },
     { reviewId: "r2", reviewerName: "Mahmud S.", rating: 4, isRecommended: true, comment: "Good taste. Delivery took two days to Chattogram.", images: [], isVerifiedPurchase: true, createdAt: "2026-09-30T14:05:00Z" },
   ],
-  "gawa-ghee": [
+  "gawa-ghee-500g": [
     { reviewId: "r3", reviewerName: "Shirin A.", rating: 5, isRecommended: true, comment: "Authentic gawa ghee, lovely aroma.", images: [], isVerifiedPurchase: true, createdAt: "2026-10-02T11:00:00Z" },
   ],
 };

@@ -64,37 +64,37 @@ export async function getCartAction(): Promise<Cart | null> {
   }
 }
 
-export async function addToCartAction(variantId: number, quantity = 1): Promise<ActionResult<Cart>> {
+export async function addToCartAction(productId: number, quantity = 1): Promise<ActionResult<Cart>> {
   try {
     const token = await getCustomerToken();
     const cart = await currentCart();
     if (!cart) {
-      const created = await store.createCart([{ variantId, quantity }], token);
+      const created = await store.createCart([{ productId, quantity }], token);
       await setCartId(created.cartId);
       return { ok: true, data: created };
     }
-    const existing = cart.items.find((i) => i.variantId === variantId)?.quantity ?? 0;
-    return { ok: true, data: await store.setCartItem(cart.cartId, variantId, existing + quantity, token) };
+    const existing = cart.items.find((i) => i.productId === productId)?.quantity ?? 0;
+    return { ok: true, data: await store.setCartItem(cart.cartId, productId, existing + quantity, token) };
   } catch (error) {
     return fail(error);
   }
 }
 
-export async function setCartQuantityAction(variantId: number, quantity: number): Promise<ActionResult<Cart>> {
+export async function setCartQuantityAction(productId: number, quantity: number): Promise<ActionResult<Cart>> {
   try {
     const cartId = await getCartId();
     if (!cartId) return { ok: false, error: "Your cart is empty." };
-    return { ok: true, data: await store.setCartItem(cartId, variantId, quantity, await getCustomerToken()) };
+    return { ok: true, data: await store.setCartItem(cartId, productId, quantity, await getCustomerToken()) };
   } catch (error) {
     return fail(error);
   }
 }
 
-export async function removeCartItemAction(variantId: number): Promise<ActionResult<Cart>> {
+export async function removeCartItemAction(productId: number): Promise<ActionResult<Cart>> {
   try {
     const cartId = await getCartId();
     if (!cartId) return { ok: false, error: "Your cart is empty." };
-    return { ok: true, data: await store.removeCartItem(cartId, variantId, await getCustomerToken()) };
+    return { ok: true, data: await store.removeCartItem(cartId, productId, await getCustomerToken()) };
   } catch (error) {
     return fail(error);
   }

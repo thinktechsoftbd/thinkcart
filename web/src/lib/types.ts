@@ -9,11 +9,10 @@ export type ProductCard = {
   slug: string;
   name: string;
   nameLocal: string | null;
+  /** "500g", "1kg", "15g x 24 pcs"; null when none. */
+  packLabel: string | null;
   imageUrl: string | null;
   brandName: string | null;
-  defaultVariantId: number;
-  variantTitle: string;
-  variantCount: number;
   price: number;
   compareAtPrice: number | null;
   discountPercent: number | null;
@@ -78,11 +77,14 @@ export type HomePage = {
   testimonials: Testimonial[];
 };
 
-export type ProductVariant = {
-  variantId: number;
+export type ProductDetail = {
   productId: number;
+  objectId: string;
+  slug: string;
+  name: string;
+  nameLocal: string | null;
   sku: string;
-  title: string;
+  packLabel: string | null;
   packSize: number | null;
   packUnit: string | null;
   weightG: number;
@@ -93,16 +95,6 @@ export type ProductVariant = {
   availableQuantity: number;
   minOrderQty: number;
   maxOrderQty: number | null;
-  isDefault: boolean;
-  imageUrl: string | null;
-};
-
-export type ProductDetail = {
-  productId: number;
-  objectId: string;
-  slug: string;
-  name: string;
-  nameLocal: string | null;
   shortDescription: string | null;
   description: string | null;
   videoUrl: string | null;
@@ -112,8 +104,7 @@ export type ProductDetail = {
   brand: Brand | null;
   category: { categoryId: number; slug: string; name: string } | null;
   breadcrumbs: { name: string; slug: string }[];
-  images: { url: string; altText: string | null; variantId: number | null }[];
-  variants: ProductVariant[];
+  images: { url: string; altText: string | null }[];
   badges: Badge[];
   rating: {
     average: number | null;
@@ -145,11 +136,10 @@ export type ReviewCreate = {
 };
 
 export type CartItem = {
-  variantId: number;
   productId: number;
   slug: string;
   name: string;
-  variantTitle: string;
+  packLabel: string | null;
   imageUrl: string | null;
   unitPrice: number;
   compareAtPrice: number | null;
@@ -244,7 +234,7 @@ export type OrderSummary = {
 export type OrderDetail = OrderSummary & {
   items: {
     productName: string;
-    variantTitle: string;
+    packLabel: string | null;
     sku: string;
     slug: string | null;
     imageUrl: string | null;

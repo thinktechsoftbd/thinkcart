@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { money, withVariant } from "@/lib/format";
+import { money, withPackLabel } from "@/lib/format";
 import type { ProductCard, ProductDetail } from "@/lib/types";
 import { useCart } from "@/components/cart/CartProvider";
 import { PlusIcon } from "@/components/ui/Icons";
 import { ProductImage } from "./ProductImage";
 
 export function FrequentlyBought({ product, others }: { product: ProductDetail; others: ProductCard[] }) {
-  const main = product.variants.find((v) => v.isDefault) ?? product.variants[0];
   const items = [
-    { key: `main-${main.variantId}`, variantId: main.variantId, name: withVariant(product.name, main.title), price: main.price, image: product.images[0]?.url ?? null, inStock: main.inStock },
-    ...others.map((o) => ({ key: `o-${o.defaultVariantId}`, variantId: o.defaultVariantId, name: withVariant(o.name, o.variantTitle), price: o.price, image: o.imageUrl, inStock: o.inStock })),
+    { key: `main-${product.productId}`, productId: product.productId, name: withPackLabel(product.name, product.packLabel), price: product.price, image: product.images[0]?.url ?? null, inStock: product.inStock },
+    ...others.map((o) => ({ key: `o-${o.productId}`, productId: o.productId, name: withPackLabel(o.name, o.packLabel), price: o.price, image: o.imageUrl, inStock: o.inStock })),
   ];
   const [picked, setPicked] = useState(() => new Set(items.filter((i) => i.inStock).map((i) => i.key)));
   const [busy, setBusy] = useState(false);
@@ -22,7 +21,7 @@ export function FrequentlyBought({ product, others }: { product: ProductDetail; 
   async function addAll() {
     setBusy(true);
     for (const item of chosen) {
-      if (!(await add(item.variantId, 1, { openDrawer: false, name: item.name }))) break;
+      if (!(await add(item.productId, 1, { openDrawer: false, name: item.name }))) break;
     }
     setBusy(false);
     setOpen(true);

@@ -27,16 +27,14 @@ type Paged<T> = { items: T[]; totalCount: number; limit: number; offset: number 
 type Badge = { name: string; slug: string; color: string | null };
 
 type ProductCard = {
-  productId: number;            // listing product (product.product_id with no parent, or the parent of sizes)
+  productId: number;            // product.product_id — every sellable product (each pack size) is its own product
   slug: string;
   name: string;
   nameLocal: string | null;
+  packLabel: string | null;     // "500g", "1kg", "15g x 24 pcs"; null when none
   imageUrl: string | null;
   brandName: string | null;
-  defaultVariantId: number;     // product_variant.id
-  variantTitle: string;         // "1kg"
-  variantCount: number;
-  price: number;                // effective price of the default size (campaign price if a campaign is live)
+  price: number;                // effective price (campaign price if a campaign is live)
   compareAtPrice: number | null;// strike-through, only when > price
   discountPercent: number | null; // round((compareAt - price) / compareAt * 100)
   inStock: boolean;
@@ -62,14 +60,17 @@ type Collection = { collectionId: number; slug: string; name: string; descriptio
 ```
 
 Pricing rule (server side): effective price = `campaign_item.sale_price` of an active campaign
-(`is_active`, `now()` between `starts_at` and `ends_at`), else `product.sale_price` of the size.
-`compareAtPrice` = `COALESCE(product_variant.compare_at_price, product.mrp)` when greater than the effective price.
+(`is_active`, `now()` between `starts_at` and `ends_at`), else `product.sale_price`.
+`compareAtPrice` = `COALESCE(product.compare_at_price, product.mrp)` when greater than the effective price.
 
-Stock rule: `availableQuantity` = Σ `stock_balance.available_quantity` for the size's product in the organization.
-`inStock` = `availableQuantity > 0` OR `product_variant.allow_backorder` OR `product.product_type <> 'Stock'`.
+Stock rule: `availableQuantity` = Σ `stock_balance.available_quantity` for the product in the organization.
+`inStock` = `availableQuantity > 0` OR `product.allow_backorder` OR `product.product_type <> 'Stock'`.
+Order limits: `product.min_order_qty`, `product.max_order_qty` (and a live campaign's `max_qty_per_order`).
+Pack label and shipping weight: `product.pack_label`, `product.weight_g`.
 
-Only listings with `product.web_status = 'active'` and `product.is_active` and variants with
-`product_variant.status = 'active'` are visible.
+Only products with `product.web_status = 'active'`, `product.is_active` and a `product.slug` are visible.
+There are no variants: a product sold in several pack sizes is several products, each with its own slug, SKU,
+price, stock and images.
 
 ## Catalogue — policy `Storefront`
 
@@ -107,23 +108,17 @@ type HomePage = {
   testimonials: Testimonial[];
 };
 
-type ProductVariant = {
-  variantId: number; productId: number; sku: string; title: string;
-  packSize: number | null; packUnit: string | null; weightG: number;
-  price: number; compareAtPrice: number | null; discountPercent: number | null;
-  inStock: boolean; availableQuantity: number; minOrderQty: number; maxOrderQty: number | null;
-  isDefault: boolean; imageUrl: string | null;
-};
-
 type ProductDetail = {
   productId: number; objectId: string; slug: string; name: string; nameLocal: string | null;
+  sku: string; packLabel: string | null; packSize: number | null; packUnit: string | null; weightG: number;
+  price: number; compareAtPrice: number | null; discountPercent: number | null;
+  inStock: boolean; availableQuantity: number; minOrderQty: number; maxOrderQty: number | null;
   shortDescription: string | null; description: string | null; videoUrl: string | null;
   countryOfOrigin: string | null; metaTitle: string | null; metaDescription: string | null;
   brand: Brand | null;
   category: { categoryId: number; slug: string; name: string } | null;
   breadcrumbs: { name: string; slug: string }[];   // root → leaf category
-  images: { url: string; altText: string | null; variantId: number | null }[];
-  variants: ProductVariant[];                     // sort_order; at least one
+  images: { url: string; altText: string | null }[];   // sort_order
   badges: Badge[];
   rating: { average: number | null; count: number; recommendedCount: number;
             stars: { rating: 1 | 2 | 3 | 4 | 5; count: number }[] };
@@ -138,7 +133,7 @@ type ReviewCreate = { reviewerName: string; reviewerEmail?: string; rating: numb
 
 type Page = { slug: string; title: string; content: string; metaTitle: string | null; metaDescription: string | null };
 
-type AnalyticsEventInput = { eventName: string; productId?: number; variantId?: number; categoryId?: number;
+type AnalyticsEventInput = { eventName: string; productId?: number; categoryId?: number;
                              orderNumber?: string; searchQuery?: string; quantity?: number; value?: number;
                              pageUrl?: string; occurredAt?: string };
 ```
@@ -149,10 +144,10 @@ Carts are addressed by `cart.object_id` (uuid), which the storefront keeps in a 
 
 | Method | Path | Returns |
 |---|---|---|
-| POST | `/carts` | 201 `Cart` — body `{ items?: { variantId, quantity }[] }` |
+| POST | `/carts` | 201 `Cart` — body `{ items?: { productId, quantity }[] }` |
 | GET | `/carts/{cartId}` | `Cart` (404 when missing or converted) |
-| PUT | `/carts/{cartId}/items` | `Cart` — body `{ variantId, quantity }`; quantity 0 removes; clamps to min/max order qty; 409 when out of stock |
-| DELETE | `/carts/{cartId}/items/{variantId}` | `Cart` |
+| PUT | `/carts/{cartId}/items` | `Cart` — body `{ productId, quantity }`; quantity 0 removes; clamps to min/max order qty; 409 when out of stock |
+| DELETE | `/carts/{cartId}/items/{productId}` | `Cart` |
 | PUT | `/carts/{cartId}/contact` | 204 — body `{ name?, phone?, address? }` (incomplete-order capture; sets checkout_started_at once) |
 | GET | `/carts/{cartId}/recommendations?limit=8` | `ProductCard[]` ("You May Also Like": FBT + related of cart items, excluding items already in the cart) |
 | GET | `/checkout/options` | `CheckoutOptions` |
@@ -164,7 +159,7 @@ Carts are addressed by `cart.object_id` (uuid), which the storefront keeps in a 
 
 ```ts
 type CartItem = {
-  variantId: number; productId: number; slug: string; name: string; variantTitle: string;
+  productId: number; slug: string; name: string; packLabel: string | null;
   imageUrl: string | null; unitPrice: number; compareAtPrice: number | null; quantity: number;
   lineTotal: number; availableQuantity: number; inStock: boolean; maxOrderQty: number | null;
 };
@@ -246,7 +241,7 @@ type AuthResponse = { accessToken: string; expiresIn: number; refreshToken: stri
 type OrderSummary = { orderNumber: string; placedAt: string; status: string; paymentStatus: string;
                       paymentMethodCode: string; itemCount: number; grandTotal: number };
 type OrderDetail = OrderSummary & {
-  items: { productName: string; variantTitle: string; sku: string; slug: string | null; imageUrl: string | null;
+  items: { productName: string; packLabel: string | null; sku: string; slug: string | null; imageUrl: string | null;
            quantity: number; unitPrice: number; lineTotal: number }[];
   subtotal: number; couponDiscount: number; manualDiscount: number; shippingFee: number; paidAmount: number;
   shipping: { name: string; phone: string; address: string; districtName: string; areaName: string | null };

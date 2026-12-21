@@ -12,9 +12,9 @@ type CartContextValue = {
   pending: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
-  add: (variantId: number, quantity?: number, options?: { openDrawer?: boolean; name?: string }) => Promise<boolean>;
-  setQuantity: (variantId: number, quantity: number) => Promise<void>;
-  remove: (variantId: number) => Promise<void>;
+  add: (productId: number, quantity?: number, options?: { openDrawer?: boolean; name?: string }) => Promise<boolean>;
+  setQuantity: (productId: number, quantity: number) => Promise<void>;
+  remove: (productId: number) => Promise<void>;
   refresh: () => Promise<void>;
   notify: (message: string, tone?: Toast["tone"]) => void;
 };
@@ -75,10 +75,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setOpen,
       notify,
       refresh,
-      add: (variantId, quantity = 1, options) =>
+      add: (productId, quantity = 1, options) =>
         new Promise<boolean>((resolve) =>
           startTransition(async () => {
-            const ok = apply(await addToCartAction(variantId, quantity));
+            const ok = apply(await addToCartAction(productId, quantity));
             if (ok) {
               if (options?.openDrawer ?? true) setOpen(true);
               else notify(`${options?.name ?? "Item"} added to cart`);
@@ -86,17 +86,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
             resolve(ok);
           }),
         ),
-      setQuantity: (variantId, quantity) =>
+      setQuantity: (productId, quantity) =>
         new Promise<void>((resolve) =>
           startTransition(async () => {
-            apply(await setCartQuantityAction(variantId, quantity));
+            apply(await setCartQuantityAction(productId, quantity));
             resolve();
           }),
         ),
-      remove: (variantId) =>
+      remove: (productId) =>
         new Promise<void>((resolve) =>
           startTransition(async () => {
-            apply(await removeCartItemAction(variantId));
+            apply(await removeCartItemAction(productId));
             resolve();
           }),
         ),

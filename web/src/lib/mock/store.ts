@@ -23,7 +23,7 @@ import type {
   ReviewCreate,
 } from "../types";
 import { demoCustomer, products } from "./data";
-import { mockRecommendations, toCard, variantById } from "./catalog";
+import { mockRecommendations, productById, toCard } from "./catalog";
 
 // In-memory state for mock mode. Lives on globalThis so it survives hot reloads; resets on restart.
 
@@ -158,30 +158,28 @@ function cartOf(cartId: string) {
   return cart;
 }
 
-function lineOf(variantId: number, quantity: number): CartItem | null {
-  const hit = variantById(variantId);
-  if (!hit) return null;
-  const { product, variant } = hit;
+function lineOf(productId: number, quantity: number): CartItem | null {
+  const product = productById(productId);
+  if (!product) return null;
   return {
-    variantId,
     productId: product.id,
     slug: product.slug,
     name: product.name,
-    variantTitle: variant.title,
+    packLabel: product.packLabel,
     imageUrl: `/art/${product.art}.svg`,
-    unitPrice: variant.price,
-    compareAtPrice: variant.compareAt && variant.compareAt > variant.price ? variant.compareAt : null,
+    unitPrice: product.price,
+    compareAtPrice: product.compareAt && product.compareAt > product.price ? product.compareAt : null,
     quantity,
-    lineTotal: variant.price * quantity,
-    availableQuantity: variant.stock,
-    inStock: variant.stock > 0,
+    lineTotal: product.price * quantity,
+    availableQuantity: product.stock,
+    inStock: product.stock > 0,
     maxOrderQty: 10,
   };
 }
 
 function view(cartId: string): Cart {
   const items = [...cartOf(cartId).lines.entries()]
-    .map(([variantId, qty]) => lineOf(variantId, qty))
+    .map(([productId, qty]) => lineOf(productId, qty))
     .filter((line): line is CartItem => !!line);
   return {
     cartId,
@@ -192,28 +190,28 @@ function view(cartId: string): Cart {
 }
 
 export const mockStore = {
-  async createCart(items: { variantId: number; quantity: number }[] = []): Promise<Cart> {
+  async createCart(items: { productId: number; quantity: number }[] = []): Promise<Cart> {
     const cartId = randomUUID();
     state().carts.set(cartId, { lines: new Map(), contact: {} });
-    for (const item of items) await this.setCartItem(cartId, item.variantId, item.quantity);
+    for (const item of items) await this.setCartItem(cartId, item.productId, item.quantity);
     return view(cartId);
   },
   async getCart(cartId: string): Promise<Cart> {
     return view(cartId);
   },
-  async setCartItem(cartId: string, variantId: number, quantity: number): Promise<Cart> {
+  async setCartItem(cartId: string, productId: number, quantity: number): Promise<Cart> {
     const cart = cartOf(cartId);
-    const hit = variantById(variantId);
-    if (!hit) throw new ApiError(400, "This product is no longer available.");
-    if (quantity <= 0) cart.lines.delete(variantId);
+    const product = productById(productId);
+    if (!product) throw new ApiError(400, "This product is no longer available.");
+    if (quantity <= 0) cart.lines.delete(productId);
     else {
-      if (hit.variant.stock <= 0) throw new ApiError(409, `${hit.product.name} is out of stock.`);
-      cart.lines.set(variantId, Math.min(quantity, 10, hit.variant.stock));
+      if (product.stock <= 0) throw new ApiError(409, `${product.name} is out of stock.`);
+      cart.lines.set(productId, Math.min(quantity, 10, product.stock));
     }
     return view(cartId);
   },
-  async removeCartItem(cartId: string, variantId: number): Promise<Cart> {
-    cartOf(cartId).lines.delete(variantId);
+  async removeCartItem(cartId: string, productId: number): Promise<Cart> {
+    cartOf(cartId).lines.delete(productId);
     return view(cartId);
   },
   async setContact(cartId: string, contact: { name?: string; phone?: string; address?: string }): Promise<void> {
@@ -244,7 +242,7 @@ export const mockStore = {
   async quote(cartId: string, districtId: number, areaId?: number, couponCode?: string): Promise<CheckoutQuote> {
     const cart = view(cartId);
     const zone = zoneFor(districtId, areaId);
-    const weight = cart.items.reduce((sum, i) => sum + (variantById(i.variantId)?.variant.weightG ?? 0) * i.quantity, 0);
+    const weight = cart.items.reduce((sum, i) => sum + (productById(i.productId)?.weightG ?? 0) * i.quantity, 0);
     let couponDiscount = 0;
     let couponMessage: string | null = null;
     const code = couponCode?.trim().toUpperCase() || null;
@@ -303,8 +301,8 @@ export const mockStore = {
       grandTotal: quote.grandTotal,
       items: quote.items.map((i) => ({
         productName: i.name,
-        variantTitle: i.variantTitle,
-        sku: variantById(i.variantId)?.variant.sku ?? "",
+        packLabel: i.packLabel,
+        sku: productById(i.productId)?.sku ?? "",
         slug: i.slug,
         imageUrl: i.imageUrl,
         quantity: i.quantity,

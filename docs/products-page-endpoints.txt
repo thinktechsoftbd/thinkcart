@@ -1,0 +1,110 @@
+CLIENT ROUTE /products  ->  ThinkTech ERP API ENDPOINTS
+======================================================
+
+Storefront page : web/src/app/products/page.tsx
+API project     : ThinkTechErp/ThinkTechErpAPI/ThinkTechErpAPI
+API base URL    : http://localhost:5291            (Properties/launchSettings.json, profile "http")
+All calls are server-to-server from Next.js with:  Authorization: Bearer <token>
+
+
+---------------------------------------------------------------
+0. TOKEN (called first, cached in server memory until it expires)
+---------------------------------------------------------------
+POST http://localhost:5291/api/security/integration/token          [AllowAnonymous]
+     Content-Type: application/json
+     { "clientId": "<THINKCART_CLIENT_ID>", "clientSecret": "<THINKCART_CLIENT_SECRET>" }
+     -> { "accessToken": "...", "expiresIn": <seconds> }
+     Controller: Areas/Security/Controller/SecurityIntegrationController.cs
+
+Every endpoint below uses policy ThinkCartPolicies.Storefront
+(integration token with scope thinkcart.storefront, or a signed-in customer token).
+
+
+---------------------------------------------------------------
+1. PRODUCT LIST  (main call of /products)
+---------------------------------------------------------------
+GET http://localhost:5291/api/thinkcart/products
+    Controller: ThinkCartCatalogController.GetProducts
+    Returns   : { items: ProductCard[], totalCount, limit, offset }
+
+  API query param  type      rule               from client URL
+  ---------------  --------  -----------------  ---------------------------------
+  search           string    max 100            /products?search=honey
+  category         slug      max 160            /products?category=honey
+  brand            slug      max 160            /products?brand=sonar-gaon
+  tag              slug      max 160            /products?tag=offer
+  sort             string    max 20             /products?sort=price_asc
+                   featured (default) | newest | price_asc | price_desc | best_selling | name
+  minPrice         decimal   0 - 99999999       (API only - page does not send it yet)
+  maxPrice         decimal   0 - 99999999       (API only - page does not send it yet)
+  limit            int       1 - 100, def. 24   page always sends 20
+  offset           int       >= 0, def. 0       = (page - 1) * 20   from /products?page=N
+
+  Client URL  ->  API call  (examples)
+  /products
+     -> /api/thinkcart/products?sort=featured&limit=20&offset=0
+  /products?category=honey
+     -> /api/thinkcart/products?category=honey&sort=featured&limit=20&offset=0
+  /products?category=honey&page=2
+     -> /api/thinkcart/products?category=honey&sort=featured&limit=20&offset=20
+  /products?search=dates&sort=price_asc
+     -> /api/thinkcart/products?search=dates&sort=price_asc&limit=20&offset=0
+  /products?brand=sonar-gaon&sort=newest
+     -> /api/thinkcart/products?brand=sonar-gaon&sort=newest&limit=20&offset=0
+  /products?tag=offer
+     -> /api/thinkcart/products?tag=offer&sort=featured&limit=20&offset=0
+  /products?category=honey&brand=sonar-gaon&tag=organic&sort=price_desc&page=3
+     -> /api/thinkcart/products?category=honey&brand=sonar-gaon&tag=organic&sort=price_desc&limit=20&offset=40
+
+
+---------------------------------------------------------------
+2. COLLECTION  (replaces call 1 when ?collection= is in the URL)
+---------------------------------------------------------------
+GET http://localhost:5291/api/thinkcart/collections/{slug}?limit=48
+    Controller: ThinkCartCatalogController.GetCollection   (limit 1-100, offset >= 0)
+    Returns   : Collection { collectionId, slug, name, description, imageUrl, products: ProductCard[] }
+    404       : page falls back to null
+
+  /products?collection=best-selling  ->  /api/thinkcart/collections/best-selling?limit=48
+  /products?collection=new-arrival   ->  /api/thinkcart/collections/new-arrival?limit=48
+
+
+---------------------------------------------------------------
+3. CATEGORIES  (left sidebar + page title)
+---------------------------------------------------------------
+GET http://localhost:5291/api/thinkcart/categories
+    Controller: ThinkCartCatalogController.GetCategories
+    Returns   : Category[] (tree)
+
+
+---------------------------------------------------------------
+4. SITE INFO  (header + footer, on every page)
+---------------------------------------------------------------
+GET http://localhost:5291/api/thinkcart/site
+    Controller: ThinkCartCatalogController.GetSite
+    Returns   : SiteInfo (name, hotline, whatsapp, email, social, guestCheckout, otpRequired)
+
+(The header and footer also use GET /api/thinkcart/categories, the same call as no. 3, which is cached.)
+
+
+---------------------------------------------------------------
+5. CART  (cart drawer + "Add to cart" on product cards)
+---------------------------------------------------------------
+Controller: ThinkCartCartController   cartId = GUID stored in the tc_cart cookie
+
+GET    /api/thinkcart/carts/{cartId}                       load cart on page open (only if cookie exists)
+POST   /api/thinkcart/carts                                first "Add to cart" (no cart yet)
+       body { "items": [ { "productId": 1, "quantity": 1 } ] }
+PUT    /api/thinkcart/carts/{cartId}/items                 later "Add to cart" / change qty
+       body { "productId": 1, "quantity": 2 }            (quantity 0 = remove)
+DELETE /api/thinkcart/carts/{cartId}/items/{productId}     remove from drawer
+GET    /api/thinkcart/carts/{cartId}/recommendations?limit=8   "You may also like" in drawer
+
+
+---------------------------------------------------------------
+QUICK TEST (PowerShell)
+---------------------------------------------------------------
+$t = (Invoke-RestMethod -Method Post http://localhost:5291/api/security/integration/token `
+      -ContentType application/json -Body '{"clientId":"<id>","clientSecret":"<secret>"}').accessToken
+Invoke-RestMethod "http://localhost:5291/api/thinkcart/products?category=honey&limit=20&offset=0" `
+      -Headers @{ Authorization = "Bearer $t" }

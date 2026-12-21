@@ -31,21 +31,21 @@ const enc = encodeURIComponent;
 
 export const store = {
   // ------------------------------------------------------------ cart
-  createCart: (items: { variantId: number; quantity: number }[], token?: Token) =>
+  createCart: (items: { productId: number; quantity: number }[], token?: Token) =>
     isMockMode ? mockStore.createCart(items) : erp<Cart>("/carts", { method: "POST", body: { items }, customerToken: token }),
 
   getCart: (cartId: string, token?: Token) =>
     isMockMode ? mockStore.getCart(cartId) : erp<Cart>(`/carts/${enc(cartId)}`, { customerToken: token }),
 
-  setCartItem: (cartId: string, variantId: number, quantity: number, token?: Token) =>
+  setCartItem: (cartId: string, productId: number, quantity: number, token?: Token) =>
     isMockMode
-      ? mockStore.setCartItem(cartId, variantId, quantity)
-      : erp<Cart>(`/carts/${enc(cartId)}/items`, { method: "PUT", body: { variantId, quantity }, customerToken: token }),
+      ? mockStore.setCartItem(cartId, productId, quantity)
+      : erp<Cart>(`/carts/${enc(cartId)}/items`, { method: "PUT", body: { productId, quantity }, customerToken: token }),
 
-  removeCartItem: (cartId: string, variantId: number, token?: Token) =>
+  removeCartItem: (cartId: string, productId: number, token?: Token) =>
     isMockMode
-      ? mockStore.removeCartItem(cartId, variantId)
-      : erp<Cart>(`/carts/${enc(cartId)}/items/${variantId}`, { method: "DELETE", customerToken: token }),
+      ? mockStore.removeCartItem(cartId, productId)
+      : erp<Cart>(`/carts/${enc(cartId)}/items/${productId}`, { method: "DELETE", customerToken: token }),
 
   setCartContact: (cartId: string, contact: { name?: string; phone?: string; address?: string }, token?: Token) =>
     isMockMode

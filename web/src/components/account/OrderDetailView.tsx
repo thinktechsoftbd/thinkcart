@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dateTime, money, statusLabel, statusTone, withVariant } from "@/lib/format";
+import { dateTime, money, statusLabel, statusTone, withPackLabel } from "@/lib/format";
 import type { OrderDetail } from "@/lib/types";
 import { ProductImage } from "@/components/product/ProductImage";
 
@@ -50,9 +50,9 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   {item.slug ? (
-                    <Link href={`/products/${item.slug}`} className="font-medium text-zinc-800 hover:text-brand-700">{withVariant(item.productName, item.variantTitle)}</Link>
+                    <Link href={`/products/${item.slug}`} className="font-medium text-zinc-800 hover:text-brand-700">{withPackLabel(item.productName, item.packLabel)}</Link>
                   ) : (
-                    <span className="font-medium text-zinc-800">{withVariant(item.productName, item.variantTitle)}</span>
+                    <span className="font-medium text-zinc-800">{withPackLabel(item.productName, item.packLabel)}</span>
                   )}
                   <p className="text-zinc-500">{item.quantity} × {money(item.unitPrice)}</p>
                 </div>

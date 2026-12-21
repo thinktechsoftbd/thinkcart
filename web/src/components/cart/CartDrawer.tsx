@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getRecommendationsAction } from "@/lib/actions";
-import { money, withVariant } from "@/lib/format";
+import { money, withPackLabel } from "@/lib/format";
 import type { ProductCard } from "@/lib/types";
 import { AddToCartButton } from "@/components/product/AddToCartButton";
 import { ProductImage } from "@/components/product/ProductImage";
@@ -16,7 +16,7 @@ export function CartDrawer() {
   const { cart, open, setOpen, setQuantity, remove, pending } = useCart();
   const [suggestions, setSuggestions] = useState<ProductCard[]>([]);
   const rail = useRef<HTMLDivElement>(null);
-  const itemKey = cart?.items.map((i) => i.variantId).join(",") ?? "";
+  const itemKey = cart?.items.map((i) => i.productId).join(",") ?? "";
 
   useEffect(() => {
     if (!open) return;
@@ -68,16 +68,16 @@ export function CartDrawer() {
           ) : (
             <ul className={`space-y-3 ${pending ? "opacity-70" : ""}`}>
               {items.map((item) => (
-                <li key={item.variantId} className="flex gap-3 rounded-xl border border-zinc-200 p-3 shadow-sm">
+                <li key={item.productId} className="flex gap-3 rounded-xl border border-zinc-200 p-3 shadow-sm">
                   <Link href={`/products/${item.slug}`} onClick={() => setOpen(false)} className="h-20 w-20 shrink-0 rounded-lg border border-zinc-100 bg-zinc-50 p-1.5">
                     <ProductImage src={item.imageUrl} alt={item.name} className="h-full w-full" />
                   </Link>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <Link href={`/products/${item.slug}`} onClick={() => setOpen(false)} className="line-clamp-2 text-sm font-medium text-zinc-800 hover:text-brand-700">
-                        {withVariant(item.name, item.variantTitle)}
+                        {withPackLabel(item.name, item.packLabel)}
                       </Link>
-                      <button type="button" onClick={() => remove(item.variantId)} className="text-zinc-400 hover:text-rose-600" aria-label={`Remove ${item.name}`}>
+                      <button type="button" onClick={() => remove(item.productId)} className="text-zinc-400 hover:text-rose-600" aria-label={`Remove ${item.name}`}>
                         <XIcon size={18} />
                       </button>
                     </div>
@@ -86,7 +86,7 @@ export function CartDrawer() {
                         size="sm"
                         value={item.quantity}
                         max={item.maxOrderQty ?? 99}
-                        onChange={(qty) => setQuantity(item.variantId, qty)}
+                        onChange={(qty) => setQuantity(item.productId, qty)}
                         disabled={pending}
                       />
                       <span className="text-zinc-500">× {money(item.unitPrice)}</span>
@@ -121,7 +121,7 @@ export function CartDrawer() {
                     <p className="truncate text-sm font-medium text-zinc-800">{p.name}</p>
                     <p className="text-xs text-zinc-500">{money(p.price)}</p>
                     <div className="mt-1.5">
-                      <AddToCartButton variantId={p.defaultVariantId} name={p.name} inStock={p.inStock} variant="compact" />
+                      <AddToCartButton productId={p.productId} name={p.name} inStock={p.inStock} appearance="compact" />
                     </div>
                   </div>
                 </div>

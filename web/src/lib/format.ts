@@ -57,8 +57,8 @@ export function statusTone(status: string): string {
 }
 
 /** "Sundarban Honey" + "1kg" → "Sundarban Honey 1kg"; leaves "Mustard Oil 5 liter" + "5 liter" alone. */
-export function withVariant(name: string, variantTitle: string | null | undefined): string {
-  const title = variantTitle?.trim();
+export function withPackLabel(name: string, packLabel: string | null | undefined): string {
+  const title = packLabel?.trim();
   if (!title || title.toLowerCase() === "default" || name.toLowerCase().includes(title.toLowerCase())) return name;
   return `${name} ${title}`;
 }
